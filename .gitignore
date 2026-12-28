@@ -16,3 +16,9 @@ gtm/
 .DS_Store
 *.log
 coverage/
+
+# CLI test build output
+packages/cli/dist-test/
+
+# Generated example output
+examples/**/out/
