@@ -22,7 +22,49 @@ export type MandateErrorCode =
   /** Mandate audience does not match this verifier (or verifier audience not configured) */
   | "AUDIENCE_MISMATCH"
   /** Revocation status could not be determined; verification fails closed */
-  | "REVOCATION_UNAVAILABLE";
+  | "REVOCATION_UNAVAILABLE"
+  /** Child sub-mandate attempted to escalate privileges beyond its parent */
+  | "ATTENUATION_VIOLATION"
+  /** Sub-delegation chain exceeds allowed maximum depth */
+  | "DELEGATION_DEPTH_EXCEEDED"
+  /** Delegating agent Ed25519 signature on a sub-mandate failed verification */
+  | "INVALID_DELEGATION_SIGNATURE"
+  /** Root mandate or an intermediate ancestor sub-mandate has been revoked */
+  | "PARENT_MANDATE_REVOKED"
+  /** Prompt-injection firewall: request intentHash does not match mandate policy.intentHash */
+  | "INTENT_HASH_MISMATCH"
+  /** Request arrived outside mandate policy.allowedUtcHours */
+  | "TIME_WINDOW_DENIED"
+  /** Request amount exceeds policy.stepUpThreshold without a valid fresh human step-up proof */
+  | "STEP_UP_REQUIRED"
+  /** Request country is missing or outside policy.allowedCountries */
+  | "GEO_DENIED";
+
+export interface UtcHourWindow {
+  /** Inclusive UTC start hour (0-23) */
+  startHour: number;
+  /** Exclusive UTC end hour (0-23); if endHour < startHour, window wraps past midnight; if equal, matches that single hour */
+  endHour: number;
+}
+
+export interface MandatePolicy {
+  /** Canonical SHA-256 base64url digest of the human-approved semantic action intent */
+  intentHash?: string;
+  /** Allowed UTC execution time window */
+  allowedUtcHours?: UtcHourWindow;
+  /** Monetary amount above which a fresh human-signed stepUpProof is required */
+  stepUpThreshold?: number;
+  /** Allowed ISO 3166-1 alpha-2 country codes (case-insensitive) */
+  allowedCountries?: string[];
+}
+
+export interface StepUpProof {
+  /** Base64url ES256 signature by the human key over canonical({ mandateJti, nonce, amount, amountDecimal?, approvedAt }) */
+  humanSignature: string;
+  /** Unix timestamp (seconds) when the human approved the step-up */
+  approvedAt: number;
+  alg: "ES256";
+}
 
 export interface MandatePayload {
   /** Protocol version */
@@ -33,7 +75,7 @@ export interface MandatePayload {
   iss: string;
   /** Single verifier audience this mandate is valid for (exact match, no wildcards) */
   aud: string;
-  /** Human subject identifier (e.g. "human:alice@example.com" or DID) */
+  /** Human subject identifier (e.g. "human:alice@example.com" or pairwise "did:mandate:pwh:...") */
   sub: string;
   /**
    * Base64url-encoded SPKI ECDSA P-256 public key of the authorizing human.
@@ -47,20 +89,78 @@ export interface MandatePayload {
   scopes: string[];
   /** Optional cumulative monetary cap for this mandate */
   maxAmount?: number;
+  /** Optional exact decimal string monetary cap (parsed as integer minor units without floating-point drift) */
+  maxAmountDecimal?: string;
   /** Optional ISO-4217 currency code (e.g. "EUR", "USD") */
   currency?: string;
   /** Authorized targets (exact match only; any entry containing "*" is rejected) */
   allowedTargets: string[];
   /** Optional maximum number of requests allowed under this mandate */
   maxCalls?: number;
+  /** Optional not-before Unix timestamp in seconds (defaults to iat when omitted) */
+  nbf?: number;
   /** Issued-at Unix timestamp in seconds */
   iat: number;
   /** Expiration Unix timestamp in seconds */
   exp: number;
+  /** Optional maximum allowed sub-delegation depth (0 forbids sub-delegation) */
+  maxDelegationDepth?: number;
+  /** Optional prompt-injection policy firewall constraints */
+  policy?: MandatePolicy;
   /** Optional URL to query live revocation status */
   revocationUrl?: string;
   /** Optional additional non-sensitive metadata */
   metadata?: Record<string, string | number | boolean>;
+}
+
+export interface SubMandatePayload {
+  /** Protocol version */
+  version: "0.1";
+  /** Unique Sub-Mandate ID (UUID v4) */
+  jti: string;
+  /** JTI of the immediate parent mandate or sub-mandate */
+  parentJti: string;
+  /** JTI of the root Human Mandate */
+  rootJti: string;
+  /** Delegation depth: 1 = direct child of root Human Mandate, 2 = grandchild, etc. */
+  depth: number;
+  /** Single verifier audience — MUST equal parent aud */
+  aud: string;
+  /** Human subject — MUST equal parent sub */
+  sub: string;
+  /** Base64url-encoded SPKI Ed25519 public key of the delegating agent */
+  delegatorPublicKey: string;
+  /** Base64url-encoded SPKI Ed25519 public key of the specialist sub-agent */
+  delegatePublicKey: string;
+  /** Attenuated scopes (strict subset of parent scopes, no wildcards) */
+  scopes: string[];
+  /** Attenuated targets (strict subset of parent allowedTargets, no wildcards) */
+  allowedTargets: string[];
+  /** Optional attenuated cumulative monetary cap (<= parent maxAmount) */
+  maxAmount?: number;
+  /** Optional exact decimal string attenuated cap */
+  maxAmountDecimal?: string;
+  /** Optional ISO-4217 currency code (must match parent currency) */
+  currency?: string;
+  /** Optional attenuated max calls (<= parent maxCalls) */
+  maxCalls?: number;
+  /** Not-before Unix timestamp in seconds (>= parent nbf/iat) */
+  nbf: number;
+  /** Issued-at Unix timestamp in seconds */
+  iat: number;
+  /** Expiration Unix timestamp in seconds (<= parent exp) */
+  exp: number;
+  /** Optional attenuated policy constraints */
+  policy?: MandatePolicy;
+  /** Optional additional non-sensitive metadata */
+  metadata?: Record<string, string | number | boolean>;
+}
+
+export interface SignedSubMandate {
+  payload: SubMandatePayload;
+  /** Base64url-encoded Ed25519 signature by delegatorPublicKey over canonical JSON of payload */
+  delegatorSignature: string;
+  alg: "EdDSA";
 }
 
 export interface WebAuthnAssertionProof {
@@ -106,7 +206,7 @@ export interface SignedMandate {
 }
 
 export interface AgentRequestPayload {
-  /** HTTP method or protocol verb (e.g. "POST", "MCP_TOOL") */
+  /** HTTP method or "MCP" */
   method: string;
   /** Target endpoint or MCP URI (e.g. "https://api.merchant.example/pay" or "mcp://billing/charge") */
   target: string;
@@ -114,16 +214,26 @@ export interface AgentRequestPayload {
   action: string;
   /** Optional monetary amount requested in this call */
   amount?: number;
+  /** Optional exact decimal string monetary amount (parsed as integer minor units) */
+  amountDecimal?: string;
   /** Optional ISO-4217 currency code */
   currency?: string;
   /** Request timestamp in Unix seconds */
   timestamp: number;
   /** Unique per-request replay-protection nonce */
   nonce: string;
-  /** Mandate JTI this request invokes */
+  /** Mandate (or leaf SubMandate) JTI this request invokes */
   mandateJti: string;
   /** Optional SHA-256 base64url hash of the request body/arguments */
   bodyHash?: string;
+  /** Optional canonical intent hash for prompt-injection policy firewall */
+  intentHash?: string;
+  /** Optional flag indicating human step-up approval was obtained */
+  stepUpApproved?: boolean;
+  /** Optional human-signed fresh step-up proof */
+  stepUpProof?: StepUpProof;
+  /** Optional ISO 3166-1 alpha-2 country code */
+  country?: string;
 }
 
 export interface SignedAgentRequest {
@@ -156,6 +266,10 @@ export interface ExecutionReceiptPayload {
   requestHash: string | null;
   verifiedAt: number;
   verifierId: string;
+  /** Delegation depth when executed via a sub-delegation chain (0 = direct root mandate) */
+  delegationDepth?: number;
+  /** Ordered list of JTIs in the verified delegation chain [rootJti, ...subJtis] */
+  chainJtis?: string[];
 }
 
 export interface SignedExecutionReceipt {
@@ -205,11 +319,17 @@ export interface WebAuthnVerifyOptions {
 export interface VerifyAgentRequestOptions {
   mandate: SignedMandate | null | undefined;
   agentRequest: SignedAgentRequest | null | undefined;
+  /** Optional ordered chain of sub-delegations [depth 1, depth 2, ...] */
+  subMandates?: SignedSubMandate[];
+  /** Maximum permitted delegation depth (default: 3) */
+  maxDelegationDepth?: number;
   store?: MandateStateStore;
   /** Override current Unix time in seconds (useful for deterministic tests) */
   now?: number;
   /** Maximum allowed clock skew for request.payload.timestamp in seconds (default: 300) */
   maxTimestampSkewSeconds?: number;
+  /** Maximum allowed age of a stepUpProof in seconds (default: 300) */
+  maxStepUpAgeSeconds?: number;
   /** Optional expected target to cross-check against agentRequest.payload.target */
   expectedTarget?: string;
   /** Optional expected action/scope to cross-check against agentRequest.payload.action */
@@ -218,6 +338,8 @@ export interface VerifyAgentRequestOptions {
   expectedAmount?: number;
   /** Optional expected currency to cross-check against agentRequest.payload.currency */
   expectedCurrency?: string;
+  /** Optional server-observed ISO-2 country code for policy.allowedCountries enforcement */
+  expectedCountry?: string;
   /**
    * Explicitly trusted human keys: maps mandate `sub` -> P-256 public key
    * (base64url SPKI or PEM). The embedded humanPublicKey must match.
@@ -256,4 +378,10 @@ export interface VerifyAgentRequestResult {
   usage?: MandateUsage;
   remainingBudget?: number;
   receipt?: SignedExecutionReceipt;
+  /** Delegation depth of the verified mandate (0 = direct root human mandate) */
+  delegationDepth?: number;
+  /** Public key of the effective executing agent (leaf delegate in a chain) */
+  effectiveAgentPublicKey?: string;
+  /** Ordered chain of JTIs [rootJti, ...subMandateJtis] */
+  chainJtis?: string[];
 }
