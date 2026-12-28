@@ -866,6 +866,9 @@ export async function verifyDelegationChain(
     trustedHumanKey,
     now,
     effectiveAmountMinorUnits: reqAmt.minorUnits,
+    expectedAction: options.expectedAction ?? rp.action,
+    expectedTarget: options.expectedTarget ?? rp.target,
+    ...(options.expectedIntentParams !== undefined ? { expectedIntentParams: options.expectedIntentParams } : {}),
     ...(options.expectedCountry !== undefined ? { expectedCountry: options.expectedCountry } : {}),
     ...(options.maxStepUpAgeSeconds !== undefined ? { maxStepUpAgeSeconds: options.maxStepUpAgeSeconds } : {}),
   });

@@ -8,3 +8,7 @@ export * from "./policy.js";
 export * from "./ledger.js";
 export * from "./headers.js";
 export * from "./store.js";
+export * from "./stores.js";
+export * from "./keys.js";
+export * from "./stepup.js";
+export * from "./describe.js";

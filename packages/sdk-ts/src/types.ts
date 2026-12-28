@@ -59,11 +59,17 @@ export interface MandatePolicy {
 }
 
 export interface StepUpProof {
-  /** Base64url ES256 signature by the human key over canonical({ mandateJti, nonce, amount, amountDecimal?, approvedAt }) */
+  /** Base64url ES256 signature by the human key over canonical({ mandateJti, nonce, [challengeId, action, target,] amount, amountDecimal?, approvedAt }) */
   humanSignature: string;
   /** Unix timestamp (seconds) when the human approved the step-up */
   approvedAt: number;
   alg: "ES256";
+  /** Optional interactive StepUpChallenge ID when created via completeStepUpChallenge() */
+  challengeId?: string;
+  /** Optional action bound into an interactive StepUpChallenge proof */
+  action?: string;
+  /** Optional target bound into an interactive StepUpChallenge proof */
+  target?: string;
 }
 
 export interface MandatePayload {
@@ -340,6 +346,12 @@ export interface VerifyAgentRequestOptions {
   expectedCurrency?: string;
   /** Optional server-observed ISO-2 country code for policy.allowedCountries enforcement */
   expectedCountry?: string;
+  /**
+   * Optional live server-observed tool/request arguments. When provided alongside
+   * mandate.payload.policy.intentHash, the verifier recomputes computeIntentHash()
+   * directly from these live arguments and rejects with INTENT_HASH_MISMATCH on any tampering.
+   */
+  expectedIntentParams?: Record<string, unknown>;
   /**
    * Explicitly trusted human keys: maps mandate `sub` -> P-256 public key
    * (base64url SPKI or PEM). The embedded humanPublicKey must match.

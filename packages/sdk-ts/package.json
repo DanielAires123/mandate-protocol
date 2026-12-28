@@ -1,7 +1,7 @@
 {
   "name": "@mandate-protocol/sdk",
-  "version": "0.1.20",
-  "description": "Mandate Protocol v0.1.20 — Signed Human-to-Agent Cryptographic Delegation SDK (Web Crypto, zero runtime dependencies)",
+  "version": "0.2.0",
+  "description": "Mandate Protocol v0.2.0 — Signed Human-to-Agent Cryptographic Delegation SDK (Web Crypto, zero runtime dependencies)",
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",

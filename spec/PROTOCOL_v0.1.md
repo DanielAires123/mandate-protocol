@@ -558,3 +558,15 @@ Mandate Protocol **v0.1.20** adds four backward-compatible extensions while keep
 2. **Privacy-Preserving Pairwise Proof-of-Humanity (`did:mandate:pwh:…`):** Deterministic, domain-separated SHA-256 per-audience pseudonymous `sub` derivation so merchants cannot correlate humans across sites.
 3. **Prompt-Injection Policy Firewall & Exact Decimal Amounts:** Optional `policy` claims (`intentHash`, `allowedUtcHours`, `stepUpThreshold` + fresh human ES256 `stepUpProof`, `allowedCountries`) and exact integer minor-unit decimal string amounts (`amountDecimal` / `maxAmountDecimal`).
 4. **Tamper-Evident Hash-Chained Receipt Ledger & CLI:** Append-only `ReceiptLedger` with Merkle-root compliance/chargeback bundle export, Verifier API `/v1/verify-chain` and `/v1/ledger/verify` endpoints, HTTP `X-Mandate-Chain` header, and the zero-dependency `@mandate-protocol/cli` (`mandate`) binary.
+
+---
+
+## 14. v0.2.0 Extensions & Closed Limitations
+
+Mandate Protocol **v0.2.0** preserves full wire compatibility with `version: "0.1"` (all 17/17 v0.1 test vectors remain unchanged and passing) while closing four production limitations and adding developer ergonomics:
+
+1. **Server-Side `intentHash` Recomputation:** Verifiers accepting `expectedIntentParams` (and MCP `extractIntentParams`) recompute `computeIntentHash({ action, target, params })` directly from live server-observed arguments and reject with `INTENT_HASH_MISMATCH` on any argument tampering, even if the agent copied a valid `intentHash`.
+2. **Crash-Safe Persistent State Stores:** `FileMandateStore` (atomic write-to-temp + `fs.rename`) and `KvMandateStore` (Cloudflare Workers KV / generic async KV adapter) persist nonces, revocations, and cumulative spend across restarts.
+3. **Compact Wire Token Mode (`mp1.`):** `X-Mandate-Token` / `X-Mandate-Proof` HTTP headers and MCP `_meta["protocol.mandate/authorization"]` `{ token, proof }` envelopes are accepted seamlessly alongside structured JSON envelopes.
+4. **Key Rotation (`KeyRegistry` / `kid`) & Verifier Discovery:** Verifiers expose `GET /.well-known/mandate-jwks.json` (RFC 7517/8037 JWKS including retired keys for historical audit) and `POST /v1/receipts/verify`.
+5. **Single-Use Interactive Step-Up Challenges & Plain-English Translator:** `createStepUpChallenge()` / `completeStepUpChallenge()` bind high-value approvals to a single-use nonce + action + target; `describeMandate()`, `MANDATE_PRESETS`, and `mandate describe <file>` translate mandates into clear human-readable English.

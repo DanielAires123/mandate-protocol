@@ -224,6 +224,9 @@ export interface VerifyPolicyFirewallInput {
   now: number;
   effectiveAmountMinorUnits: bigint;
   expectedCountry?: string;
+  expectedAction?: string;
+  expectedTarget?: string;
+  expectedIntentParams?: Record<string, unknown>;
   maxStepUpAgeSeconds?: number;
 }
 
@@ -261,6 +264,35 @@ export async function verifyPolicyFirewall(
         reason:
           "Agent request intentHash does not match the human-approved policy.intentHash (possible prompt injection)",
       };
+    }
+    if (input.expectedIntentParams !== undefined) {
+      const effectiveAction = input.expectedAction ?? rp.action;
+      const effectiveTarget = input.expectedTarget ?? rp.target;
+      let recomputedHash: string;
+      try {
+        recomputedHash = await computeIntentHash({
+          action: effectiveAction,
+          target: effectiveTarget,
+          params: input.expectedIntentParams,
+        });
+      } catch (err) {
+        return {
+          ok: false,
+          errorCode: "INTENT_HASH_MISMATCH",
+          reason:
+            err instanceof Error
+              ? `Failed to recompute intentHash from live arguments: ${err.message}`
+              : "Failed to recompute intentHash from live arguments",
+        };
+      }
+      if (recomputedHash !== policy.intentHash) {
+        return {
+          ok: false,
+          errorCode: "INTENT_HASH_MISMATCH",
+          reason:
+            "Server-recomputed intentHash from live arguments does not match mandate policy.intentHash (argument tampering detected)",
+        };
+      }
     }
   }
 
@@ -313,13 +345,40 @@ export async function verifyPolicyFirewall(
           reason: `stepUpProof is stale (age exceeds ${maxAge}s)`,
         };
       }
-      const signable = {
-        mandateJti,
-        nonce: rp.nonce,
-        amount: rp.amount ?? minorUnitsToNumber(effectiveAmountMinorUnits),
-        ...(rp.amountDecimal !== undefined ? { amountDecimal: rp.amountDecimal } : {}),
-        approvedAt: proof.approvedAt,
-      };
+      const isChallengeBound =
+        proof.challengeId !== undefined || proof.action !== undefined || proof.target !== undefined;
+      if (isChallengeBound) {
+        if (
+          typeof proof.challengeId !== "string" ||
+          proof.challengeId.length === 0 ||
+          proof.action !== rp.action ||
+          proof.target !== rp.target
+        ) {
+          return {
+            ok: false,
+            errorCode: "STEP_UP_REQUIRED",
+            reason: "Challenge-bound stepUpProof does not match request action/target",
+          };
+        }
+      }
+      const signable = isChallengeBound
+        ? {
+            mandateJti,
+            nonce: rp.nonce,
+            challengeId: proof.challengeId,
+            action: proof.action,
+            target: proof.target,
+            amount: rp.amount ?? minorUnitsToNumber(effectiveAmountMinorUnits),
+            ...(rp.amountDecimal !== undefined ? { amountDecimal: rp.amountDecimal } : {}),
+            approvedAt: proof.approvedAt,
+          }
+        : {
+            mandateJti,
+            nonce: rp.nonce,
+            amount: rp.amount ?? minorUnitsToNumber(effectiveAmountMinorUnits),
+            ...(rp.amountDecimal !== undefined ? { amountDecimal: rp.amountDecimal } : {}),
+            approvedAt: proof.approvedAt,
+          };
       const sigOk = await verifyES256(canonicalize(signable), proof.humanSignature, trustedHumanKey);
       if (!sigOk) {
         return {

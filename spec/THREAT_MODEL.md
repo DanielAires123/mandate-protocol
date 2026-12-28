@@ -197,17 +197,15 @@ Can log `sub` and actions, or issue false receipts. Receipts are signed by the v
 2. **Human-approved over-broad or harmful mandates**, including social engineering and consent fatigue; prompt injection within granted scope.
 3. **Implementation gaps**: non-atomic nonce/counter stores, legacy auth paths that bypass mandates, agent keys readable by the LLM, and divergence between this spec and early SDK code (see below).
 
-## 8. Observed divergence in the current v0.1 code (as of 2026-12-28)
+## 8. Implementation alignment status (updated for v0.2.0)
 
-Inspection of `packages/sdk-ts/src` and `apps/demo/src/types/mandate.ts` found differences from this spec that weaken security if shipped as-is:
+The table below tracks reconciliation of early v0.1.0 SDK gaps through **v0.1.20** and **v0.2.0**:
 
-- The SDK trusts `payload.humanPublicKey` embedded in the mandate, with no issuer-signed credential binding. Anyone can generate a P-256 key, embed it, and sign a mandate. This breaks the human-authorisation guarantee.
-- The SDK accepts a raw ES256 "human signature" path without WebAuthn, so no user-verification or origin binding is proven.
-- The agent signs its own declared request payload (`action`, `amount`, `target`); `bodyHash` is not checked against the received body, and server-side `expected*` cross-checks are optional. A mismatch between declared and actual action may go undetected.
-- `maxAmount` is a JSON number and is enforced as a cumulative budget, whereas the spec separates per-action `maxAmount` from cumulative `maxTotalAmount` and uses decimal strings.
-- Wildcards (`*`, prefix `*`) are allowed in scopes and targets.
-- Headers are `x-mandate` / `x-mandate-request`; the spec uses `X-Mandate-Token`, RFC 9421 `Signature`/`Signature-Input` and `X-Agent-Signature`. The MCP `_meta` key is now the spec key `_meta["protocol.mandate/authorization"]` (legacy `_meta.mandate` is accepted on read only), but the envelope value is still the implementation's `{ mandate, agentRequest }` JSON objects rather than the spec's `{ token, proof }` compact strings.
-- No `iss` or `aud` in the SDK payload, so mandates are not bound to an issuer or a single verifier.
-- Remote revocation is optional (`revocationUrl` + callback); absent both store and callback, revocation is not checked.
-
-These should be reconciled before any public launch. This document does not modify code outside `spec/`.
+- **[RESOLVED in v0.1.0–v0.1.20] Human key trust & audience binding:** Verifiers fail closed with `UNTRUSTED_HUMAN_KEY` unless `humanPublicKey` is anchored by a trusted issuer (`humanCredentialBinding`) or an explicit `trustedHumanKeys` entry, and fail closed with `AUDIENCE_MISMATCH` unless `iss` and exact `aud` match. Wildcards in scopes and targets are rejected (`INVALID_MANDATE`). Remote revocation fails closed (`REVOCATION_UNAVAILABLE`) by default.
+- **[RESOLVED in v0.1.20] Exact decimal arithmetic:** `maxAmountDecimal` and `amountDecimal` are parsed into exact integer minor units (`bigint`, scale 6) without IEEE-754 floating-point drift.
+- **[RESOLVED in v0.2.0] Server-side `intentHash` recomputation from live arguments:** `verifyAgentRequest`, `verifyDelegationChain`, `withMandateGuard` (`extractIntentParams`), and Verifier API `/v1/verify` accept live server-observed arguments (`expectedIntentParams`), recompute `computeIntentHash()` server-side, and reject with `INTENT_HASH_MISMATCH` even if a compromised agent copies the approved `intentHash` into `agentRequest.payload.intentHash`.
+- **[RESOLVED in v0.2.0] Persistent crash-safe state stores:** `FileMandateStore` (atomic temp-file + `fs.rename` JSON persistence) and `KvMandateStore` (Cloudflare Workers KV / async KV adapter) ensure revocations, nonces, and cumulative spend survive restarts.
+- **[RESOLVED in v0.2.0] Compact wire tokens & spec-aligned headers:** `encodeCompactMandateToken` / `encodeCompactAgentProof` (`mp1.` prefix), HTTP `X-Mandate-Token` + `X-Mandate-Proof`, and MCP `_meta["protocol.mandate/authorization"]` `{ token, proof }` envelopes are supported alongside structured JSON envelopes for backward compatibility.
+- **[RESOLVED in v0.2.0] Key rotation & JWKS discovery:** `KeyRegistry` (`kid`-indexed active/retired keys), `GET /.well-known/mandate-jwks.json`, and `POST /v1/receipts/verify` enable zero-downtime key rotation while keeping historical receipts verifiable.
+- **[RESOLVED in v0.2.0] Single-use interactive Step-Up Challenges:** `createStepUpChallenge()` + `completeStepUpChallenge()` cryptographically bind step-up proofs to a single-use nonce, `challengeId`, `mandateJti`, `action`, `target`, and `amount`.
+- **[OPEN / RESIDUAL]** Raw ES256 human signatures remain supported alongside WebAuthn assertions for automated testing and non-browser consent surfaces; production verifiers requiring hardware-backed UV/origin binding should enforce `webauthnOptions`. RFC 9421 HTTP Message Signatures and unique-humanity attestations remain future roadmap items.

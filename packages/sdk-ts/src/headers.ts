@@ -10,7 +10,14 @@ export const MANDATE_HEADERS = {
   REQUEST: "x-mandate-request",
   SUB_MANDATES: "x-mandate-chain",
   RECEIPT: "x-mandate-receipt",
+  /** Spec-aligned compact mandate token header */
+  TOKEN: "x-mandate-token",
+  /** Spec-aligned compact agent request proof header */
+  PROOF: "x-mandate-proof",
 } as const;
+
+/** Prefix for Mandate Protocol v1 compact URL-safe wire tokens */
+export const COMPACT_WIRE_PREFIX = "mp1." as const;
 
 /** Canonical MCP `_meta` key per PROTOCOL_v0.1.md §8.2 */
 export const MCP_MANDATE_META_KEY = "protocol.mandate/authorization" as const;
@@ -48,6 +55,48 @@ export function decodeHeaderObject<T>(headerValue: string): T | null {
   }
 }
 
+/**
+ * Encodes a SignedMandate as a compact URL-safe wire token (`mp1.<base64url>`).
+ */
+export function encodeCompactMandateToken(mandate: SignedMandate): string {
+  return `${COMPACT_WIRE_PREFIX}${encodeHeaderObject(mandate)}`;
+}
+
+/**
+ * Decodes a compact `mp1.<base64url>` wire token back into a SignedMandate.
+ */
+export function decodeCompactMandateToken(token: string): SignedMandate | null {
+  if (typeof token !== "string") return null;
+  const trimmed = token.trim();
+  if (!trimmed.startsWith(COMPACT_WIRE_PREFIX)) return null;
+  const decoded = decodeHeaderObject<Partial<SignedMandate>>(trimmed.slice(COMPACT_WIRE_PREFIX.length));
+  if (!decoded || typeof decoded !== "object" || !decoded.payload || typeof decoded.humanSignature !== "string") {
+    return null;
+  }
+  return decoded as SignedMandate;
+}
+
+/**
+ * Encodes a SignedAgentRequest as a compact URL-safe agent proof (`mp1.<base64url>`).
+ */
+export function encodeCompactAgentProof(agentRequest: SignedAgentRequest): string {
+  return `${COMPACT_WIRE_PREFIX}${encodeHeaderObject(agentRequest)}`;
+}
+
+/**
+ * Decodes a compact `mp1.<base64url>` agent proof back into a SignedAgentRequest.
+ */
+export function decodeCompactAgentProof(proof: string): SignedAgentRequest | null {
+  if (typeof proof !== "string") return null;
+  const trimmed = proof.trim();
+  if (!trimmed.startsWith(COMPACT_WIRE_PREFIX)) return null;
+  const decoded = decodeHeaderObject<Partial<SignedAgentRequest>>(trimmed.slice(COMPACT_WIRE_PREFIX.length));
+  if (!decoded || typeof decoded !== "object" || !decoded.payload || typeof decoded.agentSignature !== "string") {
+    return null;
+  }
+  return decoded as SignedAgentRequest;
+}
+
 export function encodeMandateHeaders(
   mandate: SignedMandate,
   agentRequest: SignedAgentRequest,
@@ -56,6 +105,23 @@ export function encodeMandateHeaders(
   return {
     "X-Mandate": encodeHeaderObject(mandate),
     "X-Mandate-Request": encodeHeaderObject(agentRequest),
+    ...(subMandates && subMandates.length > 0
+      ? { "X-Mandate-Chain": encodeHeaderObject(subMandates) }
+      : {}),
+  };
+}
+
+/**
+ * Encodes spec-aligned compact HTTP headers (`X-Mandate-Token` + `X-Mandate-Proof`).
+ */
+export function encodeCompactMandateHeaders(
+  mandate: SignedMandate,
+  agentRequest: SignedAgentRequest,
+  subMandates?: SignedSubMandate[],
+): Record<string, string> {
+  return {
+    "X-Mandate-Token": encodeCompactMandateToken(mandate),
+    "X-Mandate-Proof": encodeCompactAgentProof(agentRequest),
     ...(subMandates && subMandates.length > 0
       ? { "X-Mandate-Chain": encodeHeaderObject(subMandates) }
       : {}),
@@ -88,21 +154,44 @@ function readHeader(headers: HeaderBag, name: string): string | null {
   return null;
 }
 
+function decodeMandateValue(raw: string): SignedMandate | null {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith(COMPACT_WIRE_PREFIX)) {
+    return decodeCompactMandateToken(trimmed);
+  }
+  return decodeHeaderObject<SignedMandate>(trimmed);
+}
+
+function decodeProofValue(raw: string): SignedAgentRequest | null {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith(COMPACT_WIRE_PREFIX)) {
+    return decodeCompactAgentProof(trimmed);
+  }
+  return decodeHeaderObject<SignedAgentRequest>(trimmed);
+}
+
 export interface DecodedMandateHeaders {
   mandate: SignedMandate;
   agentRequest: SignedAgentRequest;
   subMandates?: SignedSubMandate[];
 }
 
+/**
+ * Decodes Mandate HTTP headers, seamlessly accepting BOTH spec-aligned compact headers
+ * (`X-Mandate-Token` + `X-Mandate-Proof`) and structured base64url JSON headers
+ * (`X-Mandate` + `X-Mandate-Request`), plus optional `X-Mandate-Chain`.
+ */
 export function decodeMandateHeaders(
   headers: HeaderBag,
 ): DecodedMandateHeaders | null {
-  const rawMandate = readHeader(headers, MANDATE_HEADERS.MANDATE);
-  const rawRequest = readHeader(headers, MANDATE_HEADERS.REQUEST);
+  const rawToken = readHeader(headers, MANDATE_HEADERS.TOKEN);
+  const rawProof = readHeader(headers, MANDATE_HEADERS.PROOF);
+  const rawMandate = rawToken ?? readHeader(headers, MANDATE_HEADERS.MANDATE);
+  const rawRequest = rawProof ?? readHeader(headers, MANDATE_HEADERS.REQUEST);
   if (!rawMandate || !rawRequest) return null;
 
-  const mandate = decodeHeaderObject<SignedMandate>(rawMandate);
-  const agentRequest = decodeHeaderObject<SignedAgentRequest>(rawRequest);
+  const mandate = decodeMandateValue(rawMandate);
+  const agentRequest = decodeProofValue(rawRequest);
   if (!mandate || !agentRequest) return null;
 
   const rawChain = readHeader(headers, MANDATE_HEADERS.SUB_MANDATES);
@@ -126,9 +215,21 @@ export interface McpMandateEnvelope {
   subMandates?: SignedSubMandate[];
 }
 
+export interface McpCompactMandateEnvelope {
+  token: string;
+  proof: string;
+  subMandates?: SignedSubMandate[];
+}
+
 export type McpMandateMeta = {
   _meta: {
     [MCP_MANDATE_META_KEY]: McpMandateEnvelope;
+  };
+};
+
+export type McpCompactMandateMeta = {
+  _meta: {
+    [MCP_MANDATE_META_KEY]: McpCompactMandateEnvelope;
   };
 };
 
@@ -137,16 +238,33 @@ function asEnvelope(value: unknown): McpMandateEnvelope | null {
   const v = value as {
     mandate?: SignedMandate;
     agentRequest?: SignedAgentRequest;
+    token?: string;
+    proof?: string;
     subMandates?: SignedSubMandate[];
   };
+  if (v.subMandates !== undefined && !Array.isArray(v.subMandates)) return null;
+
+  // Structured JSON envelope: { mandate, agentRequest }
   if (v.mandate && v.agentRequest) {
-    if (v.subMandates !== undefined && !Array.isArray(v.subMandates)) return null;
     return {
       mandate: v.mandate,
       agentRequest: v.agentRequest,
       ...(v.subMandates !== undefined ? { subMandates: v.subMandates } : {}),
     };
   }
+
+  // Spec-aligned compact envelope: { token, proof }
+  if (typeof v.token === "string" && typeof v.proof === "string") {
+    const mandate = decodeCompactMandateToken(v.token);
+    const agentRequest = decodeCompactAgentProof(v.proof);
+    if (!mandate || !agentRequest) return null;
+    return {
+      mandate,
+      agentRequest,
+      ...(v.subMandates !== undefined ? { subMandates: v.subMandates } : {}),
+    };
+  }
+
   return null;
 }
 
@@ -171,8 +289,29 @@ export function encodeMcpMandateMeta(
 }
 
 /**
+ * Wraps mandate + signed agent request into the spec-aligned compact MCP
+ * `_meta["protocol.mandate/authorization"]` `{ token, proof }` structure.
+ */
+export function encodeCompactMcpMandateMeta(
+  mandate: SignedMandate,
+  agentRequest: SignedAgentRequest,
+  subMandates?: SignedSubMandate[],
+): McpCompactMandateMeta {
+  return {
+    _meta: {
+      [MCP_MANDATE_META_KEY]: {
+        token: encodeCompactMandateToken(mandate),
+        proof: encodeCompactAgentProof(agentRequest),
+        ...(subMandates && subMandates.length > 0 ? { subMandates } : {}),
+      },
+    },
+  };
+}
+
+/**
  * Extracts mandate + signed agent request (+ optional subMandates) from MCP extra/`_meta`
- * or tool args (`_mandate`).
+ * or tool args (`_mandate`). Accepts BOTH structured `{ mandate, agentRequest }` envelopes
+ * and compact `{ token, proof }` wire envelopes.
  */
 export function decodeMcpMandateMeta(
   source: unknown,

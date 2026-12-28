@@ -1,5 +1,6 @@
 import {
   InMemoryMandateStore,
+  KeyRegistry,
   MANDATE_HEADERS,
   ReceiptLedger,
   decodeMandateHeaders,
@@ -7,10 +8,12 @@ import {
   generateVerifierKeyPair,
   verifyAgentRequest,
   verifyDelegationChain,
+  verifyExecutionReceipt,
   verifyLedger,
   type KeyPairBundle,
   type ReceiptLedgerEntry,
   type SignedAgentRequest,
+  type SignedExecutionReceipt,
   type SignedMandate,
   type SignedSubMandate,
   type WebAuthnVerifyOptions,
@@ -19,7 +22,9 @@ import {
 export interface VerifierAppOptions {
   store?: InMemoryMandateStore;
   ledger?: ReceiptLedger;
+  keyRegistry?: KeyRegistry;
   verifierKeyPair?: KeyPairBundle;
+  verifierKid?: string;
   verifierId?: string;
   webauthnOptions?: WebAuthnVerifyOptions;
   corsOrigin?: string;
@@ -44,6 +49,7 @@ export interface VerifierApp {
   fetch: (request: Request) => Promise<Response>;
   store: InMemoryMandateStore;
   ledger: ReceiptLedger;
+  keyRegistry: KeyRegistry;
   verifierId: string;
   getVerifierKeyPair: () => Promise<KeyPairBundle>;
 }
@@ -60,7 +66,7 @@ function jsonResponse(
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": corsOrigin,
       "access-control-allow-methods": "GET, POST, OPTIONS",
-      "access-control-allow-headers": "content-type, x-mandate, x-mandate-request, x-mandate-chain",
+      "access-control-allow-headers": "content-type, x-mandate, x-mandate-request, x-mandate-chain, x-mandate-token, x-mandate-proof",
       "access-control-expose-headers": "x-mandate-receipt",
       ...(extraHeaders ?? {}),
     },
@@ -95,16 +101,24 @@ function statusForDeny(errorCode?: string): number {
 export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp {
   const store = options.store ?? new InMemoryMandateStore();
   const ledger = options.ledger ?? new ReceiptLedger();
-  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.1.20";
+  const keyRegistry = options.keyRegistry ?? new KeyRegistry();
+  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.2.0";
+  const verifierKid = options.verifierKid ?? `${verifierId}-k1`;
   const corsOrigin = options.corsOrigin ?? "*";
 
-  let keyPairPromise: Promise<KeyPairBundle> | null = options.verifierKeyPair
-    ? Promise.resolve(options.verifierKeyPair)
-    : null;
+  let keyPairPromise: Promise<KeyPairBundle> | null = null;
 
   const getVerifierKeyPair = (): Promise<KeyPairBundle> => {
     if (!keyPairPromise) {
-      keyPairPromise = generateVerifierKeyPair();
+      keyPairPromise = (options.verifierKeyPair
+        ? Promise.resolve(options.verifierKeyPair)
+        : generateVerifierKeyPair()
+      ).then((kp) => {
+        if (!keyRegistry.resolveKey(verifierKid)) {
+          keyRegistry.registerKey(verifierKid, kp, { setPrimary: true });
+        }
+        return kp;
+      });
     }
     return keyPairPromise;
   };
@@ -119,7 +133,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         headers: {
           "access-control-allow-origin": corsOrigin,
           "access-control-allow-methods": "GET, POST, OPTIONS",
-          "access-control-allow-headers": "content-type, x-mandate, x-mandate-request, x-mandate-chain",
+          "access-control-allow-headers": "content-type, x-mandate, x-mandate-request, x-mandate-chain, x-mandate-token, x-mandate-proof",
           "access-control-expose-headers": "x-mandate-receipt",
         },
       });
@@ -132,11 +146,78 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         {
           status: "ok",
           version: "0.1",
-          sdkVersion: "0.1.20",
+          sdkVersion: "0.2.0",
           verifierId,
           verifierPublicKey: kp.publicKeyBase64Url,
           ledgerSize: ledger.size(),
           ledgerHeadHash: ledger.getHeadHash(),
+        },
+        200,
+        corsOrigin,
+      );
+    }
+
+    // GET /.well-known/mandate-jwks.json
+    if (request.method === "GET" && pathname === "/.well-known/mandate-jwks.json") {
+      await getVerifierKeyPair();
+      const jwks = await keyRegistry.toJwks({ includeRetired: true });
+      return jsonResponse(jwks, 200, corsOrigin, {
+        "cache-control": "public, max-age=300",
+      });
+    }
+
+    // POST /v1/receipts/verify
+    if (request.method === "POST" && pathname === "/v1/receipts/verify") {
+      await getVerifierKeyPair();
+      let body: {
+        receipt?: SignedExecutionReceipt;
+        expectedVerifierPublicKey?: string;
+        kid?: string;
+      };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return jsonResponse({ valid: false, reason: "Invalid JSON body" }, 400, corsOrigin);
+      }
+
+      if (!body.receipt || typeof body.receipt !== "object" || !body.receipt.payload) {
+        return jsonResponse({ valid: false, reason: "Field 'receipt' is required" }, 400, corsOrigin);
+      }
+
+      let expectedKey = body.expectedVerifierPublicKey;
+      if (!expectedKey && body.kid) {
+        const entry = keyRegistry.resolveKey(body.kid, { includeRetired: true });
+        if (!entry) {
+          return jsonResponse(
+            { valid: false, reason: `Unknown key id (kid): "${body.kid}"` },
+            422,
+            corsOrigin,
+          );
+        }
+        expectedKey = entry.publicKeyBase64Url;
+      }
+
+      const valid = await verifyExecutionReceipt(body.receipt, expectedKey);
+      if (!valid) {
+        return jsonResponse(
+          {
+            valid: false,
+            reason: "Execution receipt Ed25519 signature verification failed",
+            receiptId: body.receipt.payload.receiptId,
+          },
+          422,
+          corsOrigin,
+        );
+      }
+
+      return jsonResponse(
+        {
+          valid: true,
+          receiptId: body.receipt.payload.receiptId,
+          mandateJti: body.receipt.payload.mandateJti,
+          decision: body.receipt.payload.decision,
+          verifierId: body.receipt.payload.verifierId,
+          ...(body.kid ? { kid: body.kid } : {}),
         },
         200,
         corsOrigin,
@@ -155,6 +236,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         expectedAmount?: number;
         expectedCurrency?: string;
         expectedCountry?: string;
+        expectedIntentParams?: Record<string, unknown>;
       } = {};
 
       const contentType = request.headers.get("content-type") ?? "";
@@ -194,6 +276,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         ...(body.expectedAmount !== undefined ? { expectedAmount: body.expectedAmount } : {}),
         ...(body.expectedCurrency ? { expectedCurrency: body.expectedCurrency } : {}),
         ...(body.expectedCountry ? { expectedCountry: body.expectedCountry } : {}),
+        ...(body.expectedIntentParams !== undefined ? { expectedIntentParams: body.expectedIntentParams } : {}),
         ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
         verifierKeyPair: kp,
         verifierId,
@@ -226,6 +309,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         expectedAmount?: number;
         expectedCurrency?: string;
         expectedCountry?: string;
+        expectedIntentParams?: Record<string, unknown>;
       };
       try {
         body = (await request.json()) as typeof body;
@@ -260,6 +344,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         ...(body.expectedAmount !== undefined ? { expectedAmount: body.expectedAmount } : {}),
         ...(body.expectedCurrency ? { expectedCurrency: body.expectedCurrency } : {}),
         ...(body.expectedCountry ? { expectedCountry: body.expectedCountry } : {}),
+        ...(body.expectedIntentParams !== undefined ? { expectedIntentParams: body.expectedIntentParams } : {}),
         ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
         verifierKeyPair: kp,
         verifierId,
@@ -391,6 +476,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
     fetch,
     store,
     ledger,
+    keyRegistry,
     verifierId,
     getVerifierKeyPair,
   };

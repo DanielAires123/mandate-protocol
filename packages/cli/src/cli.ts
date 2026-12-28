@@ -6,6 +6,7 @@ import {
   computeIntentHash,
   createMandate,
   derivePairwiseSubject,
+  describeMandate,
   generateAgentKeyPair,
   generateHumanKeyPair,
   generateVerifierKeyPair,
@@ -103,7 +104,7 @@ function splitCsv(val: string): string[] {
     .filter((s) => s.length > 0);
 }
 
-const HELP_TEXT = `Mandate Protocol v0.1.20 CLI (zero runtime dependencies)
+const HELP_TEXT = `Mandate Protocol v0.2.0 (Mandate Protocol v0.1.20 CLI compatible, zero runtime dependencies)
 
 Usage:
   mandate <command> [options]
@@ -115,6 +116,7 @@ Commands:
   sign-request   Sign an AgentRequest with an agent's Ed25519 key
   verify         Verify a Mandate (+ optional SubMandates chain) and SignedAgentRequest
   inspect        Inspect a Mandate, SubMandate, AgentRequest, Receipt, or Bundle JSON file
+  describe       Translate a Mandate or SubMandate JSON file into plain English
   pairwise-sub   Derive a privacy-preserving pairwise Proof-of-Humanity subject DID
 `;
 
@@ -424,6 +426,26 @@ export async function runCli(argv: string[]): Promise<CliResult> {
 
       const out = JSON.stringify({ kind, summary }, null, 2) + "\n";
       return { exitCode: 0, stdout: out, stderr: "" };
+    }
+
+    if (command === "describe") {
+      const targetFile = positional[0] ?? strFlag(flags, "file");
+      if (!targetFile) {
+        throw new Error("describe requires a file path: mandate describe <file>");
+      }
+      const doc = readJsonFile<Record<string, unknown>>(targetFile);
+      const isSignedMandate = "humanSignature" in doc && doc["payload"] && typeof doc["payload"] === "object";
+      const isSignedSub = "delegatorSignature" in doc && doc["payload"] && typeof doc["payload"] === "object";
+      const isPayload = typeof doc["jti"] === "string" && Array.isArray(doc["scopes"]) && Array.isArray(doc["allowedTargets"]);
+      if (!isSignedMandate && !isSignedSub && !isPayload) {
+        throw new Error(`File "${targetFile}" does not contain a Mandate or Sub-Mandate`);
+      }
+      const description = describeMandate(doc as unknown as SignedMandate | SignedSubMandate);
+      if (flags["json"]) {
+        const kind = isSignedMandate ? "SignedMandate" : isSignedSub ? "SignedSubMandate" : "MandatePayload";
+        return { exitCode: 0, stdout: JSON.stringify({ kind, description }, null, 2) + "\n", stderr: "" };
+      }
+      return { exitCode: 0, stdout: description + "\n", stderr: "" };
     }
 
     return { exitCode: 1, stdout: "", stderr: `Unknown command: "${command}". Run "mandate --help" for usage.\n` };

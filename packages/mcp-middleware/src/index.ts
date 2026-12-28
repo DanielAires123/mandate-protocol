@@ -119,6 +119,11 @@ export interface MandateGuardOptions<TArgs = Record<string, unknown>> {
   extractCurrency?: (args: TArgs) => string | undefined;
   /** Optional extractor for server-observed ISO-2 country code (policy.allowedCountries) */
   extractCountry?: (args: TArgs, extra: McpToolExtra) => string | undefined;
+  /**
+   * Optional extractor returning the live tool arguments to recompute policy.intentHash
+   * server-side (prevents a compromised agent from copying a valid intentHash while tampering arguments).
+   */
+  extractIntentParams?: (args: TArgs) => Record<string, unknown> | undefined;
   /** Maximum allowed sub-delegation depth (default: 3) */
   maxDelegationDepth?: number;
   /** Maximum age in seconds for step-up proofs (default: 300) */
@@ -178,6 +183,7 @@ export function withMandateGuard<TArgs extends object, TResult>(
     const expectedAmount = options.extractAmount ? options.extractAmount(args) : undefined;
     const expectedCurrency = options.extractCurrency ? options.extractCurrency(args) : undefined;
     const expectedCountry = options.extractCountry ? options.extractCountry(args, extra) : undefined;
+    const expectedIntentParams = options.extractIntentParams ? options.extractIntentParams(args) : undefined;
 
     const result = await verifyAgentRequest({
       mandate: envelope?.mandate,
@@ -197,6 +203,7 @@ export function withMandateGuard<TArgs extends object, TResult>(
       ...(expectedAmount !== undefined ? { expectedAmount } : {}),
       ...(expectedCurrency !== undefined ? { expectedCurrency } : {}),
       ...(expectedCountry !== undefined ? { expectedCountry } : {}),
+      ...(expectedIntentParams !== undefined ? { expectedIntentParams } : {}),
       ...(options.checkRemoteRevocation ? { checkRemoteRevocation: options.checkRemoteRevocation } : {}),
       ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
       ...(options.verifierKeyPair ? { verifierKeyPair: options.verifierKeyPair } : {}),
