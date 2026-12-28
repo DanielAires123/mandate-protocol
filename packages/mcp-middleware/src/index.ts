@@ -10,15 +10,21 @@ import {
   type MandateStateStore,
   type MandateUsage,
   type McpMandateEnvelope,
+  type ReceiptLedger,
   type SignedAgentRequest,
   type SignedExecutionReceipt,
   type SignedMandate,
+  type SignedSubMandate,
   type WebAuthnVerifyOptions,
 } from "@mandate-protocol/sdk";
 
 export interface MandateContext {
   mandate: SignedMandate;
   agentRequest: SignedAgentRequest;
+  subMandates?: SignedSubMandate[];
+  delegationDepth?: number;
+  effectiveAgentPublicKey?: string;
+  chainJtis?: string[];
   usage?: MandateUsage;
   remainingBudget?: number;
   receipt?: SignedExecutionReceipt;
@@ -56,6 +62,7 @@ export function httpStatusForErrorCode(code: MandateErrorCode): number {
     case "UNTRUSTED_HUMAN_KEY":
     case "INVALID_HUMAN_SIGNATURE":
     case "INVALID_AGENT_SIGNATURE":
+    case "INVALID_DELEGATION_SIGNATURE":
     case "KEY_BINDING_MISMATCH":
     case "MANDATE_EXPIRED":
     case "MANDATE_NOT_YET_VALID":
@@ -75,6 +82,13 @@ export function httpStatusForErrorCode(code: MandateErrorCode): number {
     case "AMOUNT_EXCEEDED":
     case "MAX_CALLS_EXCEEDED":
     case "MANDATE_REVOKED":
+    case "PARENT_MANDATE_REVOKED":
+    case "ATTENUATION_VIOLATION":
+    case "DELEGATION_DEPTH_EXCEEDED":
+    case "INTENT_HASH_MISMATCH":
+    case "TIME_WINDOW_DENIED":
+    case "STEP_UP_REQUIRED":
+    case "GEO_DENIED":
     default:
       return 403;
   }
@@ -94,6 +108,8 @@ export interface MandateGuardOptions<TArgs = Record<string, unknown>> {
   target: string;
   /** Shared state store for revocation, nonces, and cumulative spend */
   store: MandateStateStore;
+  /** Optional tamper-evident ReceiptLedger; every issued receipt is automatically appended */
+  ledger?: ReceiptLedger;
   /** Verifier Ed25519 keypair to sign execution receipts */
   verifierKeyPair?: Pick<KeyPairBundle, "privateKey" | "publicKeyBase64Url">;
   verifierId?: string;
@@ -101,6 +117,12 @@ export interface MandateGuardOptions<TArgs = Record<string, unknown>> {
   extractAmount?: (args: TArgs) => number | undefined;
   /** Optional extractor to cross-check tool arguments against signed agentRequest.payload.currency */
   extractCurrency?: (args: TArgs) => string | undefined;
+  /** Optional extractor for server-observed ISO-2 country code (policy.allowedCountries) */
+  extractCountry?: (args: TArgs, extra: McpToolExtra) => string | undefined;
+  /** Maximum allowed sub-delegation depth (default: 3) */
+  maxDelegationDepth?: number;
+  /** Maximum age in seconds for step-up proofs (default: 300) */
+  maxStepUpAgeSeconds?: number;
   /** Explicitly trusted human keys: sub -> P-256 public key (base64url SPKI or PEM) */
   trustedHumanKeys?: Record<string, string>;
   /** Trusted issuers: iss -> issuer Ed25519 public key (base64url SPKI) */
@@ -140,10 +162,8 @@ export interface McpErrorResponse {
 }
 
 /**
- * Drop-in Mandate Protocol v0.1 guard for MCP tool handlers.
- * Extracts the signed mandate & agent request from `extra._meta["protocol.mandate/authorization"]`
- * (legacy `_meta.mandate` accepted on read), `extra.headers`, or `args._mandate`,
- * verifies all cryptographic and policy constraints, strips `_mandate` from args, and injects `extra.mandateContext`.
+ * Drop-in Mandate Protocol v0.1.20 guard for MCP tool handlers.
+ * Supports direct mandates, attenuated sub-delegation chains, policy firewall, and automatic ReceiptLedger logging.
  */
 export function withMandateGuard<TArgs extends object, TResult>(
   handler: (args: TArgs, extra: McpToolExtra & { mandateContext: MandateContext }) => Promise<TResult> | TResult,
@@ -157,10 +177,14 @@ export function withMandateGuard<TArgs extends object, TResult>(
 
     const expectedAmount = options.extractAmount ? options.extractAmount(args) : undefined;
     const expectedCurrency = options.extractCurrency ? options.extractCurrency(args) : undefined;
+    const expectedCountry = options.extractCountry ? options.extractCountry(args, extra) : undefined;
 
     const result = await verifyAgentRequest({
       mandate: envelope?.mandate,
       agentRequest: envelope?.agentRequest,
+      ...(envelope?.subMandates ? { subMandates: envelope.subMandates } : {}),
+      ...(options.maxDelegationDepth !== undefined ? { maxDelegationDepth: options.maxDelegationDepth } : {}),
+      ...(options.maxStepUpAgeSeconds !== undefined ? { maxStepUpAgeSeconds: options.maxStepUpAgeSeconds } : {}),
       store: options.store,
       expectedAudience: options.expectedAudience,
       ...(options.trustedHumanKeys ? { trustedHumanKeys: options.trustedHumanKeys } : {}),
@@ -172,12 +196,17 @@ export function withMandateGuard<TArgs extends object, TResult>(
       expectedTarget: options.target,
       ...(expectedAmount !== undefined ? { expectedAmount } : {}),
       ...(expectedCurrency !== undefined ? { expectedCurrency } : {}),
+      ...(expectedCountry !== undefined ? { expectedCountry } : {}),
       ...(options.checkRemoteRevocation ? { checkRemoteRevocation: options.checkRemoteRevocation } : {}),
       ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
       ...(options.verifierKeyPair ? { verifierKeyPair: options.verifierKeyPair } : {}),
       ...(options.verifierId ? { verifierId: options.verifierId } : {}),
       ...(options.now ? { now: options.now() } : {}),
     });
+
+    if (options.ledger && result.receipt) {
+      await options.ledger.append(result.receipt, options.now ? options.now() : undefined);
+    }
 
     if (options.onDecision) {
       await options.onDecision({
@@ -213,6 +242,10 @@ export function withMandateGuard<TArgs extends object, TResult>(
     const mandateContext: MandateContext = {
       mandate: envelope.mandate,
       agentRequest: envelope.agentRequest,
+      ...(envelope.subMandates ? { subMandates: envelope.subMandates } : {}),
+      ...(result.delegationDepth !== undefined ? { delegationDepth: result.delegationDepth } : {}),
+      ...(result.effectiveAgentPublicKey ? { effectiveAgentPublicKey: result.effectiveAgentPublicKey } : {}),
+      ...(result.chainJtis ? { chainJtis: result.chainJtis } : {}),
       ...(result.usage ? { usage: result.usage } : {}),
       ...(result.remainingBudget !== undefined ? { remainingBudget: result.remainingBudget } : {}),
       ...(result.receipt ? { receipt: result.receipt } : {}),
@@ -230,7 +263,15 @@ export interface HttpMandateMiddlewareOptions {
   requiredScope: string | ((req: { method: string; url: string }) => string);
   /** Expected target (defaults to request URL if omitted) */
   target?: string | ((req: { method: string; url: string }) => string);
+  /** Optional server-observed ISO-2 country code (string or per-request resolver) */
+  country?: string | ((req: { method: string; url: string; headers: HeaderBag }) => string | undefined);
   store: MandateStateStore;
+  /** Optional tamper-evident ReceiptLedger; every issued receipt is automatically appended */
+  ledger?: ReceiptLedger;
+  /** Maximum allowed sub-delegation depth (default: 3) */
+  maxDelegationDepth?: number;
+  /** Maximum age in seconds for step-up proofs (default: 300) */
+  maxStepUpAgeSeconds?: number;
   verifierKeyPair?: Pick<KeyPairBundle, "privateKey" | "publicKeyBase64Url">;
   verifierId?: string;
   /** Explicitly trusted human keys: sub -> P-256 public key (base64url SPKI or PEM) */
@@ -267,10 +308,18 @@ export function createFetchMandateMiddleware(options: HttpMandateMiddlewareOptio
         ? options.target(reqInfo)
         : options.target
       : request.url;
+    const expectedCountry = options.country
+      ? typeof options.country === "function"
+        ? options.country({ ...reqInfo, headers: request.headers })
+        : options.country
+      : undefined;
 
     const result = await verifyAgentRequest({
       mandate: envelope?.mandate,
       agentRequest: envelope?.agentRequest,
+      ...(envelope?.subMandates ? { subMandates: envelope.subMandates } : {}),
+      ...(options.maxDelegationDepth !== undefined ? { maxDelegationDepth: options.maxDelegationDepth } : {}),
+      ...(options.maxStepUpAgeSeconds !== undefined ? { maxStepUpAgeSeconds: options.maxStepUpAgeSeconds } : {}),
       store: options.store,
       expectedAudience: options.expectedAudience,
       ...(options.trustedHumanKeys ? { trustedHumanKeys: options.trustedHumanKeys } : {}),
@@ -280,12 +329,17 @@ export function createFetchMandateMiddleware(options: HttpMandateMiddlewareOptio
         : {}),
       expectedAction,
       expectedTarget,
+      ...(expectedCountry !== undefined ? { expectedCountry } : {}),
       ...(options.checkRemoteRevocation ? { checkRemoteRevocation: options.checkRemoteRevocation } : {}),
       ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
       ...(options.verifierKeyPair ? { verifierKeyPair: options.verifierKeyPair } : {}),
       ...(options.verifierId ? { verifierId: options.verifierId } : {}),
       ...(options.now ? { now: options.now() } : {}),
     });
+
+    if (options.ledger && result.receipt) {
+      await options.ledger.append(result.receipt, options.now ? options.now() : undefined);
+    }
 
     if (!result.valid || !envelope) {
       const code = result.errorCode ?? "MANDATE_MISSING";
@@ -303,6 +357,10 @@ export function createFetchMandateMiddleware(options: HttpMandateMiddlewareOptio
     const ctx: MandateContext = {
       mandate: envelope.mandate,
       agentRequest: envelope.agentRequest,
+      ...(envelope.subMandates ? { subMandates: envelope.subMandates } : {}),
+      ...(result.delegationDepth !== undefined ? { delegationDepth: result.delegationDepth } : {}),
+      ...(result.effectiveAgentPublicKey ? { effectiveAgentPublicKey: result.effectiveAgentPublicKey } : {}),
+      ...(result.chainJtis ? { chainJtis: result.chainJtis } : {}),
       ...(result.usage ? { usage: result.usage } : {}),
       ...(result.remainingBudget !== undefined ? { remainingBudget: result.remainingBudget } : {}),
       ...(result.receipt ? { receipt: result.receipt } : {}),
@@ -360,19 +418,28 @@ export function createExpressMandateMiddleware(options: HttpMandateMiddlewareOpt
           ? options.target(reqInfo)
           : options.target
         : undefined;
+      const expectedCountry = options.country
+        ? typeof options.country === "function"
+          ? options.country({ ...reqInfo, headers: req.headers })
+          : options.country
+        : undefined;
 
       const result = await verifyAgentRequest({
         mandate: envelope?.mandate,
         agentRequest: envelope?.agentRequest,
+        ...(envelope?.subMandates ? { subMandates: envelope.subMandates } : {}),
+        ...(options.maxDelegationDepth !== undefined ? { maxDelegationDepth: options.maxDelegationDepth } : {}),
+        ...(options.maxStepUpAgeSeconds !== undefined ? { maxStepUpAgeSeconds: options.maxStepUpAgeSeconds } : {}),
         store: options.store,
-      expectedAudience: options.expectedAudience,
-      ...(options.trustedHumanKeys ? { trustedHumanKeys: options.trustedHumanKeys } : {}),
-      ...(options.trustedIssuers ? { trustedIssuers: options.trustedIssuers } : {}),
-      ...(options.allowRevocationFailOpen !== undefined
-        ? { allowRevocationFailOpen: options.allowRevocationFailOpen }
-        : {}),
+        expectedAudience: options.expectedAudience,
+        ...(options.trustedHumanKeys ? { trustedHumanKeys: options.trustedHumanKeys } : {}),
+        ...(options.trustedIssuers ? { trustedIssuers: options.trustedIssuers } : {}),
+        ...(options.allowRevocationFailOpen !== undefined
+          ? { allowRevocationFailOpen: options.allowRevocationFailOpen }
+          : {}),
         expectedAction,
         ...(expectedTarget ? { expectedTarget } : {}),
+        ...(expectedCountry !== undefined ? { expectedCountry } : {}),
         ...(options.checkRemoteRevocation
           ? { checkRemoteRevocation: options.checkRemoteRevocation }
           : {}),
@@ -381,6 +448,10 @@ export function createExpressMandateMiddleware(options: HttpMandateMiddlewareOpt
         ...(options.verifierId ? { verifierId: options.verifierId } : {}),
         ...(options.now ? { now: options.now() } : {}),
       });
+
+      if (options.ledger && result.receipt) {
+        await options.ledger.append(result.receipt, options.now ? options.now() : undefined);
+      }
 
       if (result.receipt) {
         res.setHeader(MANDATE_HEADERS.RECEIPT, encodeReceiptHeader(result.receipt));
@@ -396,6 +467,10 @@ export function createExpressMandateMiddleware(options: HttpMandateMiddlewareOpt
       req.mandateContext = {
         mandate: envelope.mandate,
         agentRequest: envelope.agentRequest,
+        ...(envelope.subMandates ? { subMandates: envelope.subMandates } : {}),
+        ...(result.delegationDepth !== undefined ? { delegationDepth: result.delegationDepth } : {}),
+        ...(result.effectiveAgentPublicKey ? { effectiveAgentPublicKey: result.effectiveAgentPublicKey } : {}),
+        ...(result.chainJtis ? { chainJtis: result.chainJtis } : {}),
         ...(result.usage ? { usage: result.usage } : {}),
         ...(result.remainingBudget !== undefined
           ? { remainingBudget: result.remainingBudget }
