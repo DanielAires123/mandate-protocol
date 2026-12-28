@@ -1,14 +1,37 @@
-import { ShieldCheck, Terminal, Network, KeyRound } from "lucide-react";
+import {
+  ShieldCheck,
+  GitBranch,
+  Flame,
+  FileCheck2,
+  Terminal,
+  Network,
+  KeyRound,
+  AlertTriangle,
+} from "lucide-react";
 
-export type ActiveTab = "sandbox" | "mcp-guard" | "architecture";
+export type ActiveTab =
+  | "sandbox"
+  | "delegation"
+  | "attack-lab"
+  | "ledger"
+  | "mcp-guard"
+  | "architecture";
 
 interface HeaderProps {
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
   humanKeyThumbprint: string | null;
+  ledgerCount: number;
+  chainValid: boolean;
 }
 
-export function Header({ activeTab, onTabChange, humanKeyThumbprint }: HeaderProps) {
+export function Header({
+  activeTab,
+  onTabChange,
+  humanKeyThumbprint,
+  ledgerCount,
+  chainValid,
+}: HeaderProps) {
   return (
     <header className="top-header">
       <div className="header-inner">
@@ -18,10 +41,10 @@ export function Header({ activeTab, onTabChange, humanKeyThumbprint }: HeaderPro
           </div>
           <div>
             <div className="brand-title">
-              Mandate Protocol <span className="version-pill">v0.1</span>
+              Mandate Studio <span className="version-pill">v0.1.20</span>
             </div>
             <div className="brand-subtitle">
-              Signed Human-to-Agent Delegation &amp; Kill-Switch Vault
+              Cryptographic Human-to-Agent Delegation &amp; Red Team Lab
             </div>
           </div>
         </div>
@@ -34,8 +57,41 @@ export function Header({ activeTab, onTabChange, humanKeyThumbprint }: HeaderPro
             className={`nav-tab ${activeTab === "sandbox" ? "active" : ""}`}
             onClick={() => onTabChange("sandbox")}
           >
-            <ShieldCheck size={15} />
-            Interactive Sandbox
+            <ShieldCheck size={14} />
+            Mandate Studio
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "delegation"}
+            className={`nav-tab ${activeTab === "delegation" ? "active" : ""}`}
+            onClick={() => onTabChange("delegation")}
+          >
+            <GitBranch size={14} />
+            Delegation DAG
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "attack-lab"}
+            className={`nav-tab ${activeTab === "attack-lab" ? "active" : ""}`}
+            onClick={() => onTabChange("attack-lab")}
+          >
+            <Flame size={14} />
+            Red Team Lab
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "ledger"}
+            className={`nav-tab ${activeTab === "ledger" ? "active" : ""}`}
+            onClick={() => onTabChange("ledger")}
+          >
+            <FileCheck2 size={14} />
+            Forensic Ledger
+            {ledgerCount > 0 && (
+              <span className={`tab-badge ${chainValid ? "" : "danger"}`}>{ledgerCount}</span>
+            )}
           </button>
           <button
             type="button"
@@ -44,7 +100,7 @@ export function Header({ activeTab, onTabChange, humanKeyThumbprint }: HeaderPro
             className={`nav-tab ${activeTab === "mcp-guard" ? "active" : ""}`}
             onClick={() => onTabChange("mcp-guard")}
           >
-            <Terminal size={15} />
+            <Terminal size={14} />
             2-Line MCP Guard
           </button>
           <button
@@ -54,15 +110,26 @@ export function Header({ activeTab, onTabChange, humanKeyThumbprint }: HeaderPro
             className={`nav-tab ${activeTab === "architecture" ? "active" : ""}`}
             onClick={() => onTabChange("architecture")}
           >
-            <Network size={15} />
-            Protocol &amp; Architecture
+            <Network size={14} />
+            Architecture
           </button>
         </nav>
 
-        <div className="crypto-pill" title="Real browser WebCrypto ECDSA P-256 keys active">
-          <span className="pulse-dot" />
-          <KeyRound size={12} />
-          <span>{humanKeyThumbprint ? `WebCrypto ${humanKeyThumbprint}` : "Initializing WebCrypto…"}</span>
+        <div
+          className={`crypto-pill ${chainValid ? "" : "tampered"}`}
+          title={
+            humanKeyThumbprint
+              ? `Real browser WebCrypto ECDSA P-256 key ${humanKeyThumbprint}`
+              : "Initializing WebCrypto"
+          }
+        >
+          <span className={`pulse-dot ${chainValid ? "" : "danger"}`} />
+          {chainValid ? <KeyRound size={12} /> : <AlertTriangle size={12} />}
+          <span>
+            {humanKeyThumbprint
+              ? `v0.1.20 · WebCrypto Active · ${chainValid ? "Chain Verified" : "Chain Tampered"}`
+              : "Initializing WebCrypto…"}
+          </span>
         </div>
       </div>
     </header>

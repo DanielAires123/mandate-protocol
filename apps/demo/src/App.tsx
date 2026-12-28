@@ -1,30 +1,44 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Share2, Check, CheckCircle2, XCircle, X } from "lucide-react";
 import { Header, type ActiveTab } from "./components/Header";
 import { MandateSigner } from "./components/MandateSigner";
 import { AgentSimulator, type SimulationScenario } from "./components/AgentSimulator";
 import { KillSwitchVault } from "./components/KillSwitchVault";
+import { DelegationGraphTab } from "./components/DelegationGraphTab";
+import { AttackLabTab } from "./components/AttackLabTab";
+import { ForensicLedgerTab } from "./components/ForensicLedgerTab";
 import { McpGuardTab } from "./components/McpGuardTab";
 import { ArchitectureTab } from "./components/ArchitectureTab";
+import { WireInspectorDrawer } from "./components/WireInspectorDrawer";
 import {
   buildSignedAgentAction,
+  formatEur,
   generateEcdsaKeyPair,
   issueSignedMandate,
   verifyAgentAction,
+  verifyCanonicalPayload,
   type PasskeyRegistration,
 } from "./crypto/mandateCrypto";
+import {
+  appendLedgerEntry,
+  buildWirePacket,
+  decodeMandateSnapshot,
+  encodeMandateSnapshot,
+  verifyHashChain,
+  type KeyBundle,
+} from "./crypto/studioCrypto";
 import type {
   AuditLogEntry,
   AuthMethod,
+  ChainVerificationResult,
+  HashChainLedgerEntry,
+  LedgerSource,
+  LiveWirePacket,
   MandateScope,
+  PublicMandateSnapshot,
   SignedExecutionReceipt,
   SignedMandate,
 } from "./types/mandate";
-
-interface KeyBundle {
-  keyPair: CryptoKeyPair;
-  publicJwk: JsonWebKey;
-  thumbprint: string;
-}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("sandbox");
@@ -36,8 +50,28 @@ export function App() {
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [lastAllowedNonce, setLastAllowedNonce] = useState<string | null>(null);
 
+  // v0.1.20 Forensic Hash-Chained Ledger & Live Wire Inspector
+  const [ledger, setLedger] = useState<HashChainLedgerEntry[]>([]);
+  const [cleanLedgerBackup, setCleanLedgerBackup] = useState<HashChainLedgerEntry[] | null>(null);
+  const [chainStatus, setChainStatus] = useState<ChainVerificationResult>({
+    valid: true,
+    checkedCount: 0,
+    brokenIndex: null,
+    reason: "Genesis state (0 entries)",
+  });
+  const [latestWirePacket, setLatestWirePacket] = useState<LiveWirePacket | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  // Shared URL-hash Mandate Snapshot verification banner
+  const [sharedSnapshot, setSharedSnapshot] = useState<{
+    snapshot: PublicMandateSnapshot;
+    valid: boolean;
+  } | null>(null);
+
   const revokedIdsRef = useRef<Set<string>>(new Set());
   const seenNoncesRef = useRef<Set<string>>(new Set());
+  const ledgerQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const ledgerRef = useRef<HashChainLedgerEntry[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -51,6 +85,49 @@ export function App() {
       active = false;
     };
   }, []);
+
+  // Verify any #mandate=... URL-hash snapshot on load
+  useEffect(() => {
+    const checkHash = async () => {
+      const decoded = decodeMandateSnapshot(window.location.hash);
+      if (!decoded) return;
+      const valid = await verifyCanonicalPayload(
+        decoded.payload.issuer_public_jwk,
+        decoded.payload,
+        decoded.human_signature
+      );
+      setSharedSnapshot({ snapshot: decoded, valid });
+    };
+    void checkHash();
+    window.addEventListener("hashchange", checkHash);
+    return () => window.removeEventListener("hashchange", checkHash);
+  }, []);
+
+  // Re-verify hash chain whenever ledger changes
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const status = await verifyHashChain(ledger);
+      if (active) setChainStatus(status);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [ledger]);
+
+  const recordReceiptToLedger = useCallback(
+    (receipt: SignedExecutionReceipt, source: LedgerSource, wirePacket: LiveWirePacket) => {
+      setLatestWirePacket(wirePacket);
+      ledgerQueueRef.current = ledgerQueueRef.current.then(async () => {
+        const base = ledgerRef.current;
+        const entry = await appendLedgerEntry(base, receipt, source);
+        const next = [...base, entry];
+        ledgerRef.current = next;
+        setLedger(next);
+      });
+    },
+    []
+  );
 
   const handleIssueMandate = async (params: {
     agentName: string;
@@ -69,6 +146,22 @@ export function App() {
     setSelectedMandateId(signed.payload.mandate_id);
   };
 
+  const handleEnsureParentMandate = useCallback(async (): Promise<SignedMandate | null> => {
+    if (!humanKey) return null;
+    const signed = await issueSignedMandate({
+      agentName: "Orchestrator-Agent-A",
+      scopes: ["purchase", "crm:read", "email:draft"],
+      maxSpendCents: 20000,
+      ttlMinutes: 30,
+      authMethod: "ecdsa-p256-local",
+      passkey: null,
+      humanKey,
+    });
+    setMandates((prev) => [signed, ...prev]);
+    setSelectedMandateId(signed.payload.mandate_id);
+    return signed;
+  }, [humanKey]);
+
   const handleSimulateAction = async (params: {
     mandate: SignedMandate;
     scenario: SimulationScenario;
@@ -76,60 +169,66 @@ export function App() {
     replayAttack: boolean;
   }) => {
     if (!verifierKey) return;
+    const { mandate, scenario, tamperPayload, replayAttack } = params;
 
-    const actionReq = await buildSignedAgentAction({
-      mandate: params.mandate,
-      actionScope: params.scenario.actionScope,
-      amountCents: params.scenario.amountCents,
-      target: params.scenario.target,
-      description: params.scenario.title,
-      tamperPayload: params.tamperPayload,
-      replayNonce: params.replayAttack ? lastAllowedNonce : null,
+    const request = await buildSignedAgentAction({
+      mandate,
+      actionScope: scenario.actionScope,
+      amountCents: scenario.amountCents,
+      target: scenario.target,
+      description: scenario.description,
+      replayNonce: replayAttack && lastAllowedNonce ? lastAllowedNonce : undefined,
+      tamperPayload,
     });
 
-    const { receipt, updatedSpentCents, consumedNonce } = await verifyAgentAction(
-      params.mandate,
-      actionReq,
-      {
-        verifierKey,
-        revokedMandateIds: revokedIdsRef.current,
-        seenNonces: seenNoncesRef.current,
-      }
-    );
+    const result = await verifyAgentAction(mandate, request, {
+      verifierKey,
+      revokedMandateIds: revokedIdsRef.current,
+      seenNonces: seenNoncesRef.current,
+    });
 
-    if (consumedNonce) {
-      seenNoncesRef.current.add(consumedNonce);
-      setLastAllowedNonce(consumedNonce);
+    if (result.consumedNonce) {
+      seenNoncesRef.current.add(result.consumedNonce);
+      setLastAllowedNonce(result.consumedNonce);
     }
 
-    if (updatedSpentCents !== params.mandate.runtime.spent_cents) {
+    if (result.updatedSpentCents !== mandate.runtime.spent_cents) {
       setMandates((prev) =>
         prev.map((m) =>
-          m.payload.mandate_id === params.mandate.payload.mandate_id
-            ? { ...m, runtime: { ...m.runtime, spent_cents: updatedSpentCents } }
+          m.payload.mandate_id === mandate.payload.mandate_id
+            ? { ...m, runtime: { ...m.runtime, spent_cents: result.updatedSpentCents } }
             : m
         )
       );
     }
 
-    setLastReceipt(receipt);
+    setLastReceipt(result.receipt);
     setAuditLog((prev) => [
       {
-        id: receipt.payload.receipt_id,
-        timestamp: receipt.payload.verified_at,
-        mandate_id: params.mandate.payload.mandate_id,
-        agent_name: params.mandate.payload.agent_name,
-        action_scope: params.scenario.actionScope,
-        amount_cents: actionReq.payload.amount_cents,
-        description: params.scenario.title,
-        decision: receipt.payload.decision,
-        reason_code: receipt.payload.reason_code,
-        receipt,
-        simulated_tamper: params.tamperPayload,
-        simulated_replay: params.replayAttack,
+        id: result.receipt.payload.receipt_id,
+        timestamp: result.receipt.payload.verified_at,
+        mandate_id: mandate.payload.mandate_id,
+        agent_name: mandate.payload.agent_name,
+        action_scope: scenario.actionScope,
+        amount_cents: scenario.amountCents,
+        description: scenario.description,
+        decision: result.receipt.payload.decision,
+        reason_code: result.receipt.payload.reason_code,
+        receipt: result.receipt,
+        simulated_tamper: tamperPayload,
+        simulated_replay: replayAttack,
       },
       ...prev,
     ]);
+
+    const wire = buildWirePacket({
+      source: "sandbox",
+      mandateId: mandate.payload.mandate_id,
+      humanSignature: mandate.human_signature,
+      request,
+      receipt: result.receipt,
+    });
+    recordReceiptToLedger(result.receipt, "sandbox", wire);
   };
 
   const handleRevokeMandate = (mandateId: string) => {
@@ -149,26 +248,126 @@ export function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleTamperEntry = () => {
+    if (ledger.length === 0 || cleanLedgerBackup) return;
+    setCleanLedgerBackup(structuredClone(ledger));
+    const targetIdx = ledger.length > 1 ? 1 : 0;
+    const tampered = ledger.map((e, i) =>
+      i === targetIdx
+        ? {
+            ...e,
+            receipt: {
+              ...e.receipt,
+              payload: {
+                ...e.receipt.payload,
+                amount_cents: 1,
+                decision: "ALLOWED" as const,
+              },
+            },
+          }
+        : e
+    );
+    ledgerRef.current = tampered;
+    setLedger(tampered);
+  };
+
+  const handleRestoreChain = () => {
+    if (!cleanLedgerBackup) return;
+    ledgerRef.current = cleanLedgerBackup;
+    setLedger(cleanLedgerBackup);
+    setCleanLedgerBackup(null);
+  };
+
+  const handleShareMandateSnapshot = async () => {
+    const active =
+      mandates.find((m) => m.payload.mandate_id === selectedMandateId) ?? mandates[0];
+    if (!active) return;
+    const encoded = encodeMandateSnapshot(active);
+    window.location.hash = `mandate=${encoded}`;
+    const shareUrl = window.location.href;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      // Clipboard fallback
+    }
+    setShareCopied(true);
+    setTimeout(() => setShareCopied(false), 2200);
+  };
+
   return (
     <div className="app-shell">
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
         humanKeyThumbprint={humanKey?.thumbprint ?? null}
+        ledgerCount={ledger.length}
+        chainValid={chainStatus.valid}
       />
+
+      {sharedSnapshot && (
+        <div className={`snapshot-banner ${sharedSnapshot.valid ? "valid" : "invalid"}`}>
+          <div className="snapshot-banner-inner">
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              {sharedSnapshot.valid ? (
+                <CheckCircle2 size={18} color="var(--status-allow-text)" />
+              ) : (
+                <XCircle size={18} color="var(--status-block-text)" />
+              )}
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>
+                  {sharedSnapshot.valid
+                    ? "Shared Mandate URL Snapshot Cryptographically Verified (ECDSA P-256 · Zero Backend)"
+                    : "Shared Mandate URL Snapshot FAILED Signature Verification"}
+                </div>
+                <div className="mono" style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
+                  {sharedSnapshot.snapshot.payload.mandate_id} ·{" "}
+                  {sharedSnapshot.snapshot.payload.agent_name} · Cap{" "}
+                  {formatEur(sharedSnapshot.snapshot.payload.max_spend_cents)} · Scopes [
+                  {sharedSnapshot.snapshot.payload.scopes.join(", ")}] · Public key only (no private keys)
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                setSharedSnapshot(null);
+                history.replaceState(null, "", window.location.pathname + window.location.search);
+              }}
+              aria-label="Dismiss shared snapshot banner"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="main-content">
         {activeTab === "sandbox" && (
           <>
             <div className="hero-strip">
               <div>
-                <h1>Cryptographic Human-to-Agent Delegation Sandbox</h1>
+                <div className="hero-eyebrow">
+                  Mandate Protocol v0.1.20 · Real Browser WebCrypto ECDSA P-256 &amp; WebAuthn
+                </div>
+                <h1>Cryptographic Human-to-Agent Delegation Studio</h1>
                 <p>
-                  Sign a €20.00 mandate with real browser WebCrypto (ECDSA P-256 or WebAuthn
-                  Passkey), watch an AI agent sign requests with its bound key, test over-limit &amp;
-                  prompt-injection blocks, and pull the instant Kill-Switch.
+                  Sign a scoped, budget-capped mandate with real browser WebCrypto, watch an AI
+                  agent execute signed requests, test prompt-injection blocks, or share a verifiable
+                  zero-backend mandate snapshot via URL.
                 </p>
               </div>
+              {mandates.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleShareMandateSnapshot}
+                  title="Encodes public mandate payload + signature into URL hash (never private keys)"
+                >
+                  {shareCopied ? <Check size={14} /> : <Share2 size={14} />}
+                  {shareCopied ? "Share URL Copied!" : "Share Mandate Snapshot"}
+                </button>
+              )}
             </div>
 
             <div className="sandbox-grid">
@@ -197,10 +396,48 @@ export function App() {
           </>
         )}
 
+        {activeTab === "delegation" && (
+          <DelegationGraphTab
+            mandates={mandates}
+            humanKey={humanKey}
+            verifierKey={verifierKey}
+            revokedMandateIds={revokedIdsRef.current}
+            seenNonces={seenNoncesRef.current}
+            onEnsureParentMandate={handleEnsureParentMandate}
+            onRecordReceipt={recordReceiptToLedger}
+          />
+        )}
+
+        {activeTab === "attack-lab" && (
+          <AttackLabTab
+            mandates={mandates}
+            verifierKey={verifierKey}
+            revokedMandateIds={revokedIdsRef.current}
+            seenNonces={seenNoncesRef.current}
+            onEnsureParentMandate={handleEnsureParentMandate}
+            onRevokeMandate={handleRevokeMandate}
+            onRecordReceipt={recordReceiptToLedger}
+          />
+        )}
+
+        {activeTab === "ledger" && (
+          <ForensicLedgerTab
+            ledger={ledger}
+            chainStatus={chainStatus}
+            isTampered={Boolean(cleanLedgerBackup)}
+            mandates={mandates}
+            verifierPublicJwk={verifierKey?.publicJwk}
+            onTamperEntry={handleTamperEntry}
+            onRestoreChain={handleRestoreChain}
+          />
+        )}
+
         {activeTab === "mcp-guard" && <McpGuardTab />}
 
         {activeTab === "architecture" && <ArchitectureTab />}
       </main>
+
+      <WireInspectorDrawer packet={latestWirePacket} />
     </div>
   );
 }
