@@ -1,0 +1,21 @@
+{
+  "name": "@mandate-protocol/sdk",
+  "version": "0.1.0",
+  "description": "Mandate Protocol v0.1 — Signed Human-to-Agent Cryptographic Delegation SDK (Web Crypto, zero runtime dependencies)",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

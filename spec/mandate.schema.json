@@ -1,0 +1,504 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mandate.example/schemas/v0.1/mandate.schema.json",
+  "title": "Mandate Protocol v0.1 — decoded Signed Mandate Token",
+  "description": "Validates the decoded JSON view of a Signed Mandate Token (SMT): protected header, payload and human_attestation. Structural validation only; signature, canonicalisation, time, revocation and constraint checks are defined in PROTOCOL_v0.1.md §6.2. The $id domain is a placeholder.",
+  "type": "object",
+  "required": [
+    "protected",
+    "payload",
+    "human_attestation"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "protected": {
+      "$ref": "#/$defs/protected_header"
+    },
+    "payload": {
+      "$ref": "#/$defs/payload"
+    },
+    "human_attestation": {
+      "$ref": "#/$defs/human_attestation"
+    }
+  },
+  "$defs": {
+    "b64u": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "minLength": 1
+    },
+    "b64u_128": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{16,128}$",
+      "description": "base64url, at least 128 bits (>= 22 chars)"
+    },
+    "https_url": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$",
+      "maxLength": 2048
+    },
+    "numeric_date": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "decimal_amount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,14})(\\.[0-9]{1,4})?$",
+      "description": "Non-negative decimal string, max 4 fractional digits. Never a JSON number."
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "compact_jws": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+    },
+    "ed25519_jwk": {
+      "type": "object",
+      "required": [
+        "kty",
+        "crv",
+        "x"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kty": {
+          "const": "OKP"
+        },
+        "crv": {
+          "const": "Ed25519"
+        },
+        "x": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "kid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "p256_jwk": {
+      "type": "object",
+      "required": [
+        "kty",
+        "crv",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kty": {
+          "const": "EC"
+        },
+        "crv": {
+          "const": "P-256"
+        },
+        "x": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "y": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        }
+      }
+    },
+    "protected_header": {
+      "type": "object",
+      "required": [
+        "typ",
+        "alg",
+        "ver",
+        "mode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "typ": {
+          "const": "mandate+jwt"
+        },
+        "alg": {
+          "enum": [
+            "webauthn-es256",
+            "EdDSA",
+            "ES256"
+          ]
+        },
+        "ver": {
+          "const": "0.1"
+        },
+        "mode": {
+          "enum": [
+            "direct",
+            "issuer"
+          ]
+        },
+        "kid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "direct"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "alg": {
+                "const": "webauthn-es256"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "issuer"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "alg": {
+                "enum": [
+                  "EdDSA",
+                  "ES256"
+                ]
+              }
+            },
+            "required": [
+              "kid"
+            ]
+          }
+        }
+      ]
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxAmount": {
+          "$ref": "#/$defs/decimal_amount"
+        },
+        "maxTotalAmount": {
+          "$ref": "#/$defs/decimal_amount"
+        },
+        "currency": {
+          "$ref": "#/$defs/currency"
+        },
+        "allowedMerchants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "uniqueItems": true,
+          "maxItems": 100
+        },
+        "allowedTargets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "uniqueItems": true,
+          "maxItems": 100
+        },
+        "maxCalls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "rateLimit": {
+          "type": "object",
+          "required": [
+            "max",
+            "windowSeconds"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "windowSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            }
+          }
+        },
+        "requireStepUp": {
+          "type": "boolean"
+        }
+      },
+      "dependentRequired": {
+        "maxAmount": [
+          "currency"
+        ],
+        "maxTotalAmount": [
+          "currency"
+        ]
+      }
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "version",
+        "jti",
+        "iss",
+        "sub",
+        "aud",
+        "agent_pub_key",
+        "scopes",
+        "constraints",
+        "iat",
+        "exp",
+        "nonce",
+        "revocation_endpoint"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "version": {
+          "const": "0.1"
+        },
+        "jti": {
+          "$ref": "#/$defs/b64u_128"
+        },
+        "iss": {
+          "$ref": "#/$defs/https_url"
+        },
+        "sub": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "aud": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "agent_pub_key": {
+          "$ref": "#/$defs/ed25519_jwk"
+        },
+        "scopes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$"
+          }
+        },
+        "constraints": {
+          "$ref": "#/$defs/constraints"
+        },
+        "iat": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "nbf": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "exp": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "nonce": {
+          "$ref": "#/$defs/b64u_128"
+        },
+        "revocation_endpoint": {
+          "$ref": "#/$defs/https_url"
+        },
+        "display": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 140
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        }
+      },
+      "not": {
+        "required": [
+          "parent_jti"
+        ]
+      }
+    },
+    "webauthn_assertion": {
+      "type": "object",
+      "required": [
+        "credential_id",
+        "authenticator_data",
+        "client_data_json",
+        "signature"
+      ],
+      "properties": {
+        "credential_id": {
+          "$ref": "#/$defs/b64u"
+        },
+        "authenticator_data": {
+          "$ref": "#/$defs/b64u"
+        },
+        "client_data_json": {
+          "$ref": "#/$defs/b64u"
+        },
+        "signature": {
+          "$ref": "#/$defs/b64u"
+        }
+      }
+    },
+    "human_attestation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "format",
+            "credential_id",
+            "authenticator_data",
+            "client_data_json",
+            "signature",
+            "credential_binding"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "const": "webauthn.get"
+            },
+            "credential_id": {
+              "$ref": "#/$defs/b64u"
+            },
+            "authenticator_data": {
+              "$ref": "#/$defs/b64u"
+            },
+            "client_data_json": {
+              "$ref": "#/$defs/b64u"
+            },
+            "signature": {
+              "$ref": "#/$defs/b64u"
+            },
+            "credential_binding": {
+              "$ref": "#/$defs/compact_jws"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "format",
+            "issuer_signature"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "const": "issuer-jws"
+            },
+            "issuer_signature": {
+              "$ref": "#/$defs/b64u"
+            },
+            "webauthn": {
+              "type": "object",
+              "required": [
+                "format",
+                "credential_id",
+                "authenticator_data",
+                "client_data_json",
+                "signature",
+                "credential_binding"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "format": {
+                  "const": "webauthn.get"
+                },
+                "credential_id": {
+                  "$ref": "#/$defs/b64u"
+                },
+                "authenticator_data": {
+                  "$ref": "#/$defs/b64u"
+                },
+                "client_data_json": {
+                  "$ref": "#/$defs/b64u"
+                },
+                "signature": {
+                  "$ref": "#/$defs/b64u"
+                },
+                "credential_binding": {
+                  "$ref": "#/$defs/compact_jws"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "credential_binding_payload": {
+      "type": "object",
+      "required": [
+        "version",
+        "iss",
+        "sub",
+        "credential_id",
+        "credential_public_key",
+        "rp_id",
+        "uv_required",
+        "registered_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "0.1"
+        },
+        "iss": {
+          "$ref": "#/$defs/https_url"
+        },
+        "sub": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "credential_id": {
+          "$ref": "#/$defs/b64u"
+        },
+        "credential_public_key": {
+          "$ref": "#/$defs/p256_jwk"
+        },
+        "rp_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "uv_required": {
+          "const": true
+        },
+        "registered_at": {
+          "$ref": "#/$defs/numeric_date"
+        }
+      }
+    }
+  }
+}

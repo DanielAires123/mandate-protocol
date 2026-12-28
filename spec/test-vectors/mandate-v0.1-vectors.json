@@ -1,0 +1,204 @@
+{
+  "note": "TEST KEYS ONLY - deterministic seeds, do not use in production",
+  "keys": {
+    "issuer_ed25519_seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "issuer_jwk": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+    },
+    "issuer_kid": "1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y",
+    "agent_ed25519_seed_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+    "agent_jwk": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+    },
+    "agent_kid": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+    "human_p256_private_hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "human_jwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "aOx88IzUEG5DsU3olUJlIr0KRRUMAn5Fx5U0NNdH57o",
+      "y": "4685qI677oZ5u2HnhFw6icubWjI3w_2wsFh9uvQVEY0"
+    },
+    "receipt_ed25519_seed_hex": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+    "receipt_jwk": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U"
+    }
+  },
+  "credential_binding": {
+    "header": {
+      "alg": "EdDSA",
+      "typ": "mandate-credential-binding+jwt",
+      "kid": "1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y"
+    },
+    "payload": {
+      "version": "0.1",
+      "iss": "https://vault.example",
+      "sub": "h_7f3a9c",
+      "credential_id": "phmTTS94Q-ttlQMbE7VrvA",
+      "credential_public_key": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "aOx88IzUEG5DsU3olUJlIr0KRRUMAn5Fx5U0NNdH57o",
+        "y": "4685qI677oZ5u2HnhFw6icubWjI3w_2wsFh9uvQVEY0"
+      },
+      "rp_id": "vault.example",
+      "uv_required": true,
+      "registered_at": 1798387200
+    },
+    "compact": "eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJ0eXAiOiJtYW5kYXRlLWNyZWRlbnRpYWwtYmluZGluZytqd3QifQ.eyJjcmVkZW50aWFsX2lkIjoicGhtVFRTOTRRLXR0bFFNYkU3VnJ2QSIsImNyZWRlbnRpYWxfcHVibGljX2tleSI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6ImFPeDg4SXpVRUc1RHNVM29sVUpsSXIwS1JSVU1BbjVGeDVVME5OZEg1N28iLCJ5IjoiNDY4NXFJNjc3b1o1dTJIbmhGdzZpY3ViV2pJM3dfMndzRmg5dXZRVkVZMCJ9LCJpc3MiOiJodHRwczovL3ZhdWx0LmV4YW1wbGUiLCJyZWdpc3RlcmVkX2F0IjoxNzk4Mzg3MjAwLCJycF9pZCI6InZhdWx0LmV4YW1wbGUiLCJzdWIiOiJoXzdmM2E5YyIsInV2X3JlcXVpcmVkIjp0cnVlLCJ2ZXJzaW9uIjoiMC4xIn0.bVy10MeU8TO04uSyWAsfIU7hD7MjVL0PVmS9P7JPSejE_K4vDVY1t74GikjgXann61uvzUtP3LJpuUl1CR91DA"
+  },
+  "mandate": {
+    "protected_header": {
+      "typ": "mandate+jwt",
+      "alg": "webauthn-es256",
+      "ver": "0.1",
+      "mode": "direct"
+    },
+    "protected_b64u": "eyJhbGciOiJ3ZWJhdXRobi1lczI1NiIsIm1vZGUiOiJkaXJlY3QiLCJ0eXAiOiJtYW5kYXRlK2p3dCIsInZlciI6IjAuMSJ9",
+    "payload": {
+      "version": "0.1",
+      "jti": "m_3nQ8vX2pL0aZ7dK1",
+      "iss": "https://vault.example",
+      "sub": "h_7f3a9c",
+      "aud": "https://api.merchant.example",
+      "agent_pub_key": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+      },
+      "scopes": [
+        "payments:charge"
+      ],
+      "constraints": {
+        "maxAmount": "50.00",
+        "maxTotalAmount": "100.00",
+        "currency": "EUR",
+        "allowedMerchants": [
+          "merchant:acme"
+        ],
+        "maxCalls": 3,
+        "rateLimit": {
+          "max": 2,
+          "windowSeconds": 60
+        }
+      },
+      "iat": 1798473600,
+      "exp": 1798474500,
+      "nonce": "c7Yp0m3sQ9vB2nL5xR8tKw",
+      "revocation_endpoint": "https://vault.example/v1/revocation",
+      "display": {
+        "title": "Allow Acme purchases up to 50 EUR",
+        "description": "Demo agent may charge up to 50 EUR per purchase, 100 EUR total."
+      }
+    },
+    "payload_jcs": "{\"agent_pub_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"},\"aud\":\"https://api.merchant.example\",\"constraints\":{\"allowedMerchants\":[\"merchant:acme\"],\"currency\":\"EUR\",\"maxAmount\":\"50.00\",\"maxCalls\":3,\"maxTotalAmount\":\"100.00\",\"rateLimit\":{\"max\":2,\"windowSeconds\":60}},\"display\":{\"description\":\"Demo agent may charge up to 50 EUR per purchase, 100 EUR total.\",\"title\":\"Allow Acme purchases up to 50 EUR\"},\"exp\":1798474500,\"iat\":1798473600,\"iss\":\"https://vault.example\",\"jti\":\"m_3nQ8vX2pL0aZ7dK1\",\"nonce\":\"c7Yp0m3sQ9vB2nL5xR8tKw\",\"revocation_endpoint\":\"https://vault.example/v1/revocation\",\"scopes\":[\"payments:charge\"],\"sub\":\"h_7f3a9c\",\"version\":\"0.1\"}",
+    "payload_b64u": "eyJhZ2VudF9wdWJfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyJ9LCJhdWQiOiJodHRwczovL2FwaS5tZXJjaGFudC5leGFtcGxlIiwiY29uc3RyYWludHMiOnsiYWxsb3dlZE1lcmNoYW50cyI6WyJtZXJjaGFudDphY21lIl0sImN1cnJlbmN5IjoiRVVSIiwibWF4QW1vdW50IjoiNTAuMDAiLCJtYXhDYWxscyI6MywibWF4VG90YWxBbW91bnQiOiIxMDAuMDAiLCJyYXRlTGltaXQiOnsibWF4IjoyLCJ3aW5kb3dTZWNvbmRzIjo2MH19LCJkaXNwbGF5Ijp7ImRlc2NyaXB0aW9uIjoiRGVtbyBhZ2VudCBtYXkgY2hhcmdlIHVwIHRvIDUwIEVVUiBwZXIgcHVyY2hhc2UsIDEwMCBFVVIgdG90YWwuIiwidGl0bGUiOiJBbGxvdyBBY21lIHB1cmNoYXNlcyB1cCB0byA1MCBFVVIifSwiZXhwIjoxNzk4NDc0NTAwLCJpYXQiOjE3OTg0NzM2MDAsImlzcyI6Imh0dHBzOi8vdmF1bHQuZXhhbXBsZSIsImp0aSI6Im1fM25ROHZYMnBMMGFaN2RLMSIsIm5vbmNlIjoiYzdZcDBtM3NROXZCMm5MNXhSOHRLdyIsInJldm9jYXRpb25fZW5kcG9pbnQiOiJodHRwczovL3ZhdWx0LmV4YW1wbGUvdjEvcmV2b2NhdGlvbiIsInNjb3BlcyI6WyJwYXltZW50czpjaGFyZ2UiXSwic3ViIjoiaF83ZjNhOWMiLCJ2ZXJzaW9uIjoiMC4xIn0",
+    "signing_input_sha256_b64u": "-BRWwGnb_fbCFRRJeM3O2pNFTLqPai9gmsZe4lnx4wk",
+    "client_data_json_utf8": "{\"type\":\"webauthn.get\",\"challenge\":\"-BRWwGnb_fbCFRRJeM3O2pNFTLqPai9gmsZe4lnx4wk\",\"origin\":\"https://vault.example\",\"crossOrigin\":false}",
+    "authenticator_data_hex": "35b9fc1441301dd1dee20982ee12c13612ad9d10fae771750d3c471f2687d9fe0500000000",
+    "human_attestation": {
+      "format": "webauthn.get",
+      "credential_id": "phmTTS94Q-ttlQMbE7VrvA",
+      "authenticator_data": "Nbn8FEEwHdHe4gmC7hLBNhKtnRD653F1DTxHHyaH2f4FAAAAAA",
+      "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiLUJSV3dHbmJfZmJDRlJSSmVNM08ycE5GVExxUGFpOWdtc1plNGxueDR3ayIsIm9yaWdpbiI6Imh0dHBzOi8vdmF1bHQuZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+      "signature": "MEQCIAuKkDRDHXxx2u5Uzbp3zKvplu00_6CRAQy4Ec2oCrK3AiB29-RuEsv7yEs4eoY5T1ilLRXyBeEfwDfkk9-r8TcGpw",
+      "credential_binding": "eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJ0eXAiOiJtYW5kYXRlLWNyZWRlbnRpYWwtYmluZGluZytqd3QifQ.eyJjcmVkZW50aWFsX2lkIjoicGhtVFRTOTRRLXR0bFFNYkU3VnJ2QSIsImNyZWRlbnRpYWxfcHVibGljX2tleSI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6ImFPeDg4SXpVRUc1RHNVM29sVUpsSXIwS1JSVU1BbjVGeDVVME5OZEg1N28iLCJ5IjoiNDY4NXFJNjc3b1o1dTJIbmhGdzZpY3ViV2pJM3dfMndzRmg5dXZRVkVZMCJ9LCJpc3MiOiJodHRwczovL3ZhdWx0LmV4YW1wbGUiLCJyZWdpc3RlcmVkX2F0IjoxNzk4Mzg3MjAwLCJycF9pZCI6InZhdWx0LmV4YW1wbGUiLCJzdWIiOiJoXzdmM2E5YyIsInV2X3JlcXVpcmVkIjp0cnVlLCJ2ZXJzaW9uIjoiMC4xIn0.bVy10MeU8TO04uSyWAsfIU7hD7MjVL0PVmS9P7JPSejE_K4vDVY1t74GikjgXann61uvzUtP3LJpuUl1CR91DA"
+    },
+    "smt": "eyJhbGciOiJ3ZWJhdXRobi1lczI1NiIsIm1vZGUiOiJkaXJlY3QiLCJ0eXAiOiJtYW5kYXRlK2p3dCIsInZlciI6IjAuMSJ9.eyJhZ2VudF9wdWJfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyJ9LCJhdWQiOiJodHRwczovL2FwaS5tZXJjaGFudC5leGFtcGxlIiwiY29uc3RyYWludHMiOnsiYWxsb3dlZE1lcmNoYW50cyI6WyJtZXJjaGFudDphY21lIl0sImN1cnJlbmN5IjoiRVVSIiwibWF4QW1vdW50IjoiNTAuMDAiLCJtYXhDYWxscyI6MywibWF4VG90YWxBbW91bnQiOiIxMDAuMDAiLCJyYXRlTGltaXQiOnsibWF4IjoyLCJ3aW5kb3dTZWNvbmRzIjo2MH19LCJkaXNwbGF5Ijp7ImRlc2NyaXB0aW9uIjoiRGVtbyBhZ2VudCBtYXkgY2hhcmdlIHVwIHRvIDUwIEVVUiBwZXIgcHVyY2hhc2UsIDEwMCBFVVIgdG90YWwuIiwidGl0bGUiOiJBbGxvdyBBY21lIHB1cmNoYXNlcyB1cCB0byA1MCBFVVIifSwiZXhwIjoxNzk4NDc0NTAwLCJpYXQiOjE3OTg0NzM2MDAsImlzcyI6Imh0dHBzOi8vdmF1bHQuZXhhbXBsZSIsImp0aSI6Im1fM25ROHZYMnBMMGFaN2RLMSIsIm5vbmNlIjoiYzdZcDBtM3NROXZCMm5MNXhSOHRLdyIsInJldm9jYXRpb25fZW5kcG9pbnQiOiJodHRwczovL3ZhdWx0LmV4YW1wbGUvdjEvcmV2b2NhdGlvbiIsInNjb3BlcyI6WyJwYXltZW50czpjaGFyZ2UiXSwic3ViIjoiaF83ZjNhOWMiLCJ2ZXJzaW9uIjoiMC4xIn0.eyJhdXRoZW50aWNhdG9yX2RhdGEiOiJOYm44RkVFd0hkSGU0Z21DN2hMQk5oS3RuUkQ2NTNGMURUeEhIeWFIMmY0RkFBQUFBQSIsImNsaWVudF9kYXRhX2pzb24iOiJleUowZVhCbElqb2lkMlZpWVhWMGFHNHVaMlYwSWl3aVkyaGhiR3hsYm1kbElqb2lMVUpTVjNkSGJtSmZabUpEUmxKU1NtVk5NMDh5Y0U1R1ZFeHhVR0ZwT1dkdGMxcGxOR3h1ZURSM2F5SXNJbTl5YVdkcGJpSTZJbWgwZEhCek9pOHZkbUYxYkhRdVpYaGhiWEJzWlNJc0ltTnliM056VDNKcFoybHVJanBtWVd4elpYMCIsImNyZWRlbnRpYWxfYmluZGluZyI6ImV5SmhiR2NpT2lKRlpFUlRRU0lzSW10cFpDSTZJakZKUnpKMFRVZzNTakozWWtwYWJrOW1PRXhLZWxGcGRFdG1OMHhOZG05QlJXeHpkVVJOVmswMU5Ga2lMQ0owZVhBaU9pSnRZVzVrWVhSbExXTnlaV1JsYm5ScFlXd3RZbWx1WkdsdVp5dHFkM1FpZlEuZXlKamNtVmtaVzUwYVdGc1gybGtJam9pY0dodFZGUlRPVFJSTFhSMGJGRk5Za1UzVm5KMlFTSXNJbU55WldSbGJuUnBZV3hmY0hWaWJHbGpYMnRsZVNJNmV5SmpjbllpT2lKUUxUSTFOaUlzSW10MGVTSTZJa1ZESWl3aWVDSTZJbUZQZURnNFNYcFZSVWMxUkhOVk0yOXNWVXBzU1hJd1MxSlNWVTFCYmpWR2VEVlZNRTVPWkVnMU4yOGlMQ0o1SWpvaU5EWTROWEZKTmpjM2IxbzFkVEpJYm1oR2R6WnBZM1ZpVjJwSk0zZGZNbmR6Um1nNWRYWlJWa1ZaTUNKOUxDSnBjM01pT2lKb2RIUndjem92TDNaaGRXeDBMbVY0WVcxd2JHVWlMQ0p5WldkcGMzUmxjbVZrWDJGMElqb3hOems0TXpnM01qQXdMQ0p5Y0Y5cFpDSTZJblpoZFd4MExtVjRZVzF3YkdVaUxDSnpkV0lpT2lKb1h6ZG1NMkU1WXlJc0luVjJYM0psY1hWcGNtVmtJanAwY25WbExDSjJaWEp6YVc5dUlqb2lNQzR4SW4wLmJWeTEwTWVVOFRPMDR1U3lXQXNmSVU3aEQ3TWpWTDBQVm1TOVA3SlBTZWpFX0s0dkRWWTF0NzRHaWtqZ1hhbm42MXV2elV0UDNMSnB1VWwxQ1I5MURBIiwiY3JlZGVudGlhbF9pZCI6InBobVRUUzk0US10dGxRTWJFN1ZydkEiLCJmb3JtYXQiOiJ3ZWJhdXRobi5nZXQiLCJzaWduYXR1cmUiOiJNRVFDSUF1S2tEUkRIWHh4MnU1VXpicDN6S3ZwbHUwMF82Q1JBUXk0RWMyb0NySzNBaUIyOS1SdUVzdjd5RXM0ZW9ZNVQxaWxMUlh5QmVFZndEZmtrOS1yOFRjR3B3In0"
+  },
+  "http_request": {
+    "method": "POST",
+    "target_uri": "https://api.merchant.example/v1/charges",
+    "body_utf8": "{\"amount\":\"20.00\",\"currency\":\"EUR\",\"merchant\":\"merchant:acme\"}",
+    "content_digest": "sha-256=:VK1xo1tmE0aXXKMYKElzKiM8O5bNml8ebqs+PpZIxBU=:=",
+    "signature_input": "mandate=(\"@method\" \"@target-uri\" \"content-digest\" \"x-mandate-token\");created=1798473610;nonce=\"q4o1Zt7Yb3Nc8Vx2Lk5MdA\";keyid=\"AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc\";alg=\"ed25519\";tag=\"mandate-v0.1\"",
+    "signature_base": "\"@method\": POST\n\"@target-uri\": https://api.merchant.example/v1/charges\n\"content-digest\": sha-256=:VK1xo1tmE0aXXKMYKElzKiM8O5bNml8ebqs+PpZIxBU=:=\n\"x-mandate-token\": eyJhbGciOiJ3ZWJhdXRobi1lczI1NiIsIm1vZGUiOiJkaXJlY3QiLCJ0eXAiOiJtYW5kYXRlK2p3dCIsInZlciI6IjAuMSJ9.eyJhZ2VudF9wdWJfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyJ9LCJhdWQiOiJodHRwczovL2FwaS5tZXJjaGFudC5leGFtcGxlIiwiY29uc3RyYWludHMiOnsiYWxsb3dlZE1lcmNoYW50cyI6WyJtZXJjaGFudDphY21lIl0sImN1cnJlbmN5IjoiRVVSIiwibWF4QW1vdW50IjoiNTAuMDAiLCJtYXhDYWxscyI6MywibWF4VG90YWxBbW91bnQiOiIxMDAuMDAiLCJyYXRlTGltaXQiOnsibWF4IjoyLCJ3aW5kb3dTZWNvbmRzIjo2MH19LCJkaXNwbGF5Ijp7ImRlc2NyaXB0aW9uIjoiRGVtbyBhZ2VudCBtYXkgY2hhcmdlIHVwIHRvIDUwIEVVUiBwZXIgcHVyY2hhc2UsIDEwMCBFVVIgdG90YWwuIiwidGl0bGUiOiJBbGxvdyBBY21lIHB1cmNoYXNlcyB1cCB0byA1MCBFVVIifSwiZXhwIjoxNzk4NDc0NTAwLCJpYXQiOjE3OTg0NzM2MDAsImlzcyI6Imh0dHBzOi8vdmF1bHQuZXhhbXBsZSIsImp0aSI6Im1fM25ROHZYMnBMMGFaN2RLMSIsIm5vbmNlIjoiYzdZcDBtM3NROXZCMm5MNXhSOHRLdyIsInJldm9jYXRpb25fZW5kcG9pbnQiOiJodHRwczovL3ZhdWx0LmV4YW1wbGUvdjEvcmV2b2NhdGlvbiIsInNjb3BlcyI6WyJwYXltZW50czpjaGFyZ2UiXSwic3ViIjoiaF83ZjNhOWMiLCJ2ZXJzaW9uIjoiMC4xIn0.eyJhdXRoZW50aWNhdG9yX2RhdGEiOiJOYm44RkVFd0hkSGU0Z21DN2hMQk5oS3RuUkQ2NTNGMURUeEhIeWFIMmY0RkFBQUFBQSIsImNsaWVudF9kYXRhX2pzb24iOiJleUowZVhCbElqb2lkMlZpWVhWMGFHNHVaMlYwSWl3aVkyaGhiR3hsYm1kbElqb2lMVUpTVjNkSGJtSmZabUpEUmxKU1NtVk5NMDh5Y0U1R1ZFeHhVR0ZwT1dkdGMxcGxOR3h1ZURSM2F5SXNJbTl5YVdkcGJpSTZJbWgwZEhCek9pOHZkbUYxYkhRdVpYaGhiWEJzWlNJc0ltTnliM056VDNKcFoybHVJanBtWVd4elpYMCIsImNyZWRlbnRpYWxfYmluZGluZyI6ImV5SmhiR2NpT2lKRlpFUlRRU0lzSW10cFpDSTZJakZKUnpKMFRVZzNTakozWWtwYWJrOW1PRXhLZWxGcGRFdG1OMHhOZG05QlJXeHpkVVJOVmswMU5Ga2lMQ0owZVhBaU9pSnRZVzVrWVhSbExXTnlaV1JsYm5ScFlXd3RZbWx1WkdsdVp5dHFkM1FpZlEuZXlKamNtVmtaVzUwYVdGc1gybGtJam9pY0dodFZGUlRPVFJSTFhSMGJGRk5Za1UzVm5KMlFTSXNJbU55WldSbGJuUnBZV3hmY0hWaWJHbGpYMnRsZVNJNmV5SmpjbllpT2lKUUxUSTFOaUlzSW10MGVTSTZJa1ZESWl3aWVDSTZJbUZQZURnNFNYcFZSVWMxUkhOVk0yOXNWVXBzU1hJd1MxSlNWVTFCYmpWR2VEVlZNRTVPWkVnMU4yOGlMQ0o1SWpvaU5EWTROWEZKTmpjM2IxbzFkVEpJYm1oR2R6WnBZM1ZpVjJwSk0zZGZNbmR6Um1nNWRYWlJWa1ZaTUNKOUxDSnBjM01pT2lKb2RIUndjem92TDNaaGRXeDBMbVY0WVcxd2JHVWlMQ0p5WldkcGMzUmxjbVZrWDJGMElqb3hOems0TXpnM01qQXdMQ0p5Y0Y5cFpDSTZJblpoZFd4MExtVjRZVzF3YkdVaUxDSnpkV0lpT2lKb1h6ZG1NMkU1WXlJc0luVjJYM0psY1hWcGNtVmtJanAwY25WbExDSjJaWEp6YVc5dUlqb2lNQzR4SW4wLmJWeTEwTWVVOFRPMDR1U3lXQXNmSVU3aEQ3TWpWTDBQVm1TOVA3SlBTZWpFX0s0dkRWWTF0NzRHaWtqZ1hhbm42MXV2elV0UDNMSnB1VWwxQ1I5MURBIiwiY3JlZGVudGlhbF9pZCI6InBobVRUUzk0US10dGxRTWJFN1ZydkEiLCJmb3JtYXQiOiJ3ZWJhdXRobi5nZXQiLCJzaWduYXR1cmUiOiJNRVFDSUF1S2tEUkRIWHh4MnU1VXpicDN6S3ZwbHUwMF82Q1JBUXk0RWMyb0NySzNBaUIyOS1SdUVzdjd5RXM0ZW9ZNVQxaWxMUlh5QmVFZndEZmtrOS1yOFRjR3B3In0\n\"@signature-params\": (\"@method\" \"@target-uri\" \"content-digest\" \"x-mandate-token\");created=1798473610;nonce=\"q4o1Zt7Yb3Nc8Vx2Lk5MdA\";keyid=\"AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc\";alg=\"ed25519\";tag=\"mandate-v0.1\"",
+    "signature": "mandate=:bX80Fr9W7G1/aMA9W5n9Bv92QATUgYzOwMCwV0qdEsCbYjTDrqwfdn54Vf39zetx0M+iWuXY5xra3UU7/WCZCg==:="
+  },
+  "mcp_proof": {
+    "request_content": {
+      "name": "create_charge",
+      "arguments": {
+        "amount": "20.00",
+        "currency": "EUR",
+        "merchant": "merchant:acme"
+      }
+    },
+    "header": {
+      "alg": "EdDSA",
+      "typ": "mandate-proof+jwt",
+      "kid": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc"
+    },
+    "claims": {
+      "htm": "MCP",
+      "htu": "tools/call",
+      "ath": "G9XNrpESKXfrIv-BOw7VSr6wShgt0zBKKcRwP0s-neg",
+      "rqh": "DR3q3DoYIqo577O9ePlBfwEvYk5P6t5jszyj4A8YeiY",
+      "iat": 1798473610,
+      "nonce": "Z1x2C3v4B5n6M7q8W9e0Rw"
+    },
+    "compact": "eyJhbGciOiJFZERTQSIsImtpZCI6IkFrWElaRnpvbmI1OVptR3d5S2dpM0gzQndNaTZhbWV2cWRLUWlMWmhkdGMiLCJ0eXAiOiJtYW5kYXRlLXByb29mK2p3dCJ9.eyJhdGgiOiJHOVhOcnBFU0tYZnJJdi1CT3c3VlNyNndTaGd0MHpCS0tjUndQMHMtbmVnIiwiaHRtIjoiTUNQIiwiaHR1IjoidG9vbHMvY2FsbCIsImlhdCI6MTc5ODQ3MzYxMCwibm9uY2UiOiJaMXgyQzN2NEI1bjZNN3E4VzllMFJ3IiwicnFoIjoiRFIzcTNEb1lJcW81NzdPOWVQbEJmd0V2WWs1UDZ0NWpzenlqNEE4WWVpWSJ9.C3q9mW97_ZzMADdPy5ZMOSjyRePUBHPOI7F7LUpHWPPNARoujaB82b_D7GJwyLYZs0jgeChnZ0a5tC47avSPBA"
+  },
+  "revocation_status": {
+    "header": {
+      "alg": "EdDSA",
+      "typ": "mandate-status+jwt",
+      "kid": "1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y"
+    },
+    "payload": {
+      "version": "0.1",
+      "iss": "https://vault.example",
+      "jti": "m_3nQ8vX2pL0aZ7dK1",
+      "status": "active",
+      "issued_at": 1798473600,
+      "expires_at": 1798474500,
+      "as_of": 1798473700,
+      "next_update": 1798473730
+    },
+    "compact": "eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJ0eXAiOiJtYW5kYXRlLXN0YXR1cytqd3QifQ.eyJhc19vZiI6MTc5ODQ3MzcwMCwiZXhwaXJlc19hdCI6MTc5ODQ3NDUwMCwiaXNzIjoiaHR0cHM6Ly92YXVsdC5leGFtcGxlIiwiaXNzdWVkX2F0IjoxNzk4NDczNjAwLCJqdGkiOiJtXzNuUTh2WDJwTDBhWjdkSzEiLCJuZXh0X3VwZGF0ZSI6MTc5ODQ3MzczMCwic3RhdHVzIjoiYWN0aXZlIiwidmVyc2lvbiI6IjAuMSJ9.0S5sX9woxym4M7MD7U1CG_7FJGQoyd89EeglWCRiWcW0fTVAa7NwibLZd6VA3tDu1GIMwtVSpGVMS1MumeycAg"
+  },
+  "execution_receipt": {
+    "header": {
+      "alg": "EdDSA",
+      "typ": "mandate-receipt+jwt",
+      "kid": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI"
+    },
+    "payload": {
+      "version": "0.1",
+      "receipt_id": "r_9aK2mP7x",
+      "iss": "https://api.merchant.example",
+      "iat": 1798473611,
+      "mandate_iss": "https://vault.example",
+      "jti": "m_3nQ8vX2pL0aZ7dK1",
+      "sub": "h_7f3a9c",
+      "mandate_hash": "G9XNrpESKXfrIv-BOw7VSr6wShgt0zBKKcRwP0s-neg",
+      "human_mode": "direct",
+      "agent_kid": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+      "request_hash": "OeSv7BcW1aOUQf5hF5alsmkQRpqCll8VhTPbzgVO2ro",
+      "request_nonce": "q4o1Zt7Yb3Nc8Vx2Lk5MdA",
+      "action": {
+        "scope": "payments:charge",
+        "amount": "20.00",
+        "currency": "EUR",
+        "merchant": "merchant:acme"
+      },
+      "decision": "accepted",
+      "error": null,
+      "revocation_status": "active",
+      "revocation_as_of": 1798473700,
+      "revocation_checked_at": 1798473611,
+      "usage_after": {
+        "calls": 1,
+        "totalAmount": "20.00"
+      },
+      "prev_receipt_hash": null,
+      "result_ref": "charge_123"
+    },
+    "compact": "eyJhbGciOiJFZERTQSIsImtpZCI6IkhsSGdDY2pyaGJleXc4MFZNZWY1MXlQd2h5UnFqaXdMZHdTTFJxbzdoU0kiLCJ0eXAiOiJtYW5kYXRlLXJlY2VpcHQrand0In0.eyJhY3Rpb24iOnsiYW1vdW50IjoiMjAuMDAiLCJjdXJyZW5jeSI6IkVVUiIsIm1lcmNoYW50IjoibWVyY2hhbnQ6YWNtZSIsInNjb3BlIjoicGF5bWVudHM6Y2hhcmdlIn0sImFnZW50X2tpZCI6IkFrWElaRnpvbmI1OVptR3d5S2dpM0gzQndNaTZhbWV2cWRLUWlMWmhkdGMiLCJkZWNpc2lvbiI6ImFjY2VwdGVkIiwiZXJyb3IiOm51bGwsImh1bWFuX21vZGUiOiJkaXJlY3QiLCJpYXQiOjE3OTg0NzM2MTEsImlzcyI6Imh0dHBzOi8vYXBpLm1lcmNoYW50LmV4YW1wbGUiLCJqdGkiOiJtXzNuUTh2WDJwTDBhWjdkSzEiLCJtYW5kYXRlX2hhc2giOiJHOVhOcnBFU0tYZnJJdi1CT3c3VlNyNndTaGd0MHpCS0tjUndQMHMtbmVnIiwibWFuZGF0ZV9pc3MiOiJodHRwczovL3ZhdWx0LmV4YW1wbGUiLCJwcmV2X3JlY2VpcHRfaGFzaCI6bnVsbCwicmVjZWlwdF9pZCI6InJfOWFLMm1QN3giLCJyZXF1ZXN0X2hhc2giOiJPZVN2N0JjVzFhT1VRZjVoRjVhbHNta1FScHFDbGw4VmhUUGJ6Z1ZPMnJvIiwicmVxdWVzdF9ub25jZSI6InE0bzFadDdZYjNOYzhWeDJMazVNZEEiLCJyZXN1bHRfcmVmIjoiY2hhcmdlXzEyMyIsInJldm9jYXRpb25fYXNfb2YiOjE3OTg0NzM3MDAsInJldm9jYXRpb25fY2hlY2tlZF9hdCI6MTc5ODQ3MzYxMSwicmV2b2NhdGlvbl9zdGF0dXMiOiJhY3RpdmUiLCJzdWIiOiJoXzdmM2E5YyIsInVzYWdlX2FmdGVyIjp7ImNhbGxzIjoxLCJ0b3RhbEFtb3VudCI6IjIwLjAwIn0sInZlcnNpb24iOiIwLjEifQ.ez-V09z1JyTRbpY4r7lVXNQ81BTSYht3PFtaA3HtiOTO4i3gXACFNPNfn_qpd0ZrxBhdtitCLtIJ_S_WtTPxCA"
+  }
+}

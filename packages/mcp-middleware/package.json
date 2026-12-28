@@ -1,0 +1,24 @@
+{
+  "name": "@mandate-protocol/mcp-middleware",
+  "version": "0.1.0",
+  "description": "Drop-in Mandate Protocol v0.1 guard for MCP tool handlers, Web Fetch API, and Express",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "dependencies": {
+    "@mandate-protocol/sdk": "0.1.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

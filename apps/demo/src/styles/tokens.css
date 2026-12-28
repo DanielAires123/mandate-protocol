@@ -1,0 +1,49 @@
+:root {
+  /* Surfaces */
+  --bg-canvas: #090a0f;
+  --bg-surface: #0f1118;
+  --bg-elevated: #161925;
+  --bg-hover: #1d2233;
+
+  /* Borders */
+  --border-subtle: #222738;
+  --border-strong: #323952;
+
+  /* Text */
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+
+  /* Brand & Crypto Accents */
+  --accent-indigo: #6366f1;
+  --accent-indigo-hover: #818cf8;
+  --accent-indigo-bg: rgba(99, 102, 241, 0.14);
+  --accent-cyan: #06b6d4;
+  --accent-cyan-bg: rgba(6, 182, 212, 0.12);
+
+  /* Semantic Status */
+  --status-allow: #10b981;
+  --status-allow-text: #34d399;
+  --status-allow-bg: rgba(16, 185, 129, 0.12);
+  --status-allow-border: rgba(16, 185, 129, 0.35);
+
+  --status-warn: #f59e0b;
+  --status-warn-text: #fbbf24;
+  --status-warn-bg: rgba(245, 158, 11, 0.12);
+  --status-warn-border: rgba(245, 158, 11, 0.35);
+
+  --status-block: #ef4444;
+  --status-block-text: #f87171;
+  --status-block-bg: rgba(239, 68, 68, 0.12);
+  --status-block-border: rgba(239, 68, 68, 0.38);
+
+  /* Typography */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii & Shadows */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
+}

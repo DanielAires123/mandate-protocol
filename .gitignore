@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Private go-to-market material (customer lists, outreach drafts) — never publish
+gtm/
+
+# Environment / secrets
+.env
+.env.*
+
+# OS / logs / coverage
+.DS_Store
+*.log
+coverage/

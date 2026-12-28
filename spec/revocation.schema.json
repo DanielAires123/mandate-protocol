@@ -1,0 +1,422 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mandate.example/schemas/v0.1/revocation.schema.json",
+  "title": "Mandate Protocol v0.1 — revocation messages (decoded JSON payloads)",
+  "description": "Validates decoded payloads of: status endpoint responses (mandate-status+jwt), webhook push events (mandate-revocation+jwt), revocation requests from the human vault, batch status requests, and signed execution receipts (mandate-receipt+jwt). Signatures are verified separately. The $id domain is a placeholder.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/status_response"
+    },
+    {
+      "$ref": "#/$defs/revocation_event"
+    },
+    {
+      "$ref": "#/$defs/revocation_request"
+    },
+    {
+      "$ref": "#/$defs/batch_status_request"
+    },
+    {
+      "$ref": "#/$defs/execution_receipt"
+    }
+  ],
+  "$defs": {
+    "b64u": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "sha256_b64u": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "https_url": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$",
+      "maxLength": 2048
+    },
+    "numeric_date": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "jti": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{16,128}$"
+    },
+    "reason": {
+      "enum": [
+        "user_kill_switch",
+        "agent_key_compromise",
+        "suspected_fraud",
+        "superseded",
+        "expired_consent",
+        "issuer_policy",
+        "other"
+      ]
+    },
+    "status_response": {
+      "type": "object",
+      "required": [
+        "version",
+        "iss",
+        "jti",
+        "status",
+        "as_of",
+        "next_update"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "0.1"
+        },
+        "iss": {
+          "$ref": "#/$defs/https_url"
+        },
+        "jti": {
+          "$ref": "#/$defs/jti"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "revoked",
+            "unknown"
+          ]
+        },
+        "issued_at": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "revoked_at": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        },
+        "as_of": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "next_update": {
+          "$ref": "#/$defs/numeric_date"
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "revoked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "revoked_at"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "revoked_at"
+          ]
+        }
+      }
+    },
+    "revocation_event": {
+      "type": "object",
+      "required": [
+        "version",
+        "iss",
+        "jti",
+        "event",
+        "revoked_at",
+        "iat",
+        "event_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "0.1"
+        },
+        "iss": {
+          "$ref": "#/$defs/https_url"
+        },
+        "jti": {
+          "$ref": "#/$defs/jti"
+        },
+        "event": {
+          "enum": [
+            "revoked",
+            "agent_key_revoked"
+          ]
+        },
+        "agent_kid": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "revoked_at": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        },
+        "iat": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        }
+      },
+      "if": {
+        "properties": {
+          "event": {
+            "const": "agent_key_revoked"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "required": [
+          "agent_kid"
+        ]
+      }
+    },
+    "revocation_request": {
+      "type": "object",
+      "description": "Sent by the human's vault UI to the Issuer. Must be authorised by a fresh WebAuthn assertion or an authenticated vault session.",
+      "required": [
+        "version",
+        "scope"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "0.1"
+        },
+        "scope": {
+          "enum": [
+            "single",
+            "agent_key",
+            "all"
+          ]
+        },
+        "jti": {
+          "$ref": "#/$defs/jti"
+        },
+        "agent_kid": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "single"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "required": [
+              "jti"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "agent_key"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "required": [
+              "agent_kid"
+            ]
+          }
+        }
+      ]
+    },
+    "batch_status_request": {
+      "type": "object",
+      "required": [
+        "jtis"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "jtis": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/jti"
+          }
+        }
+      }
+    },
+    "execution_receipt": {
+      "type": "object",
+      "required": [
+        "version",
+        "receipt_id",
+        "iss",
+        "iat",
+        "mandate_iss",
+        "jti",
+        "mandate_hash",
+        "human_mode",
+        "agent_kid",
+        "request_hash",
+        "decision",
+        "revocation_status",
+        "revocation_checked_at",
+        "prev_receipt_hash"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "0.1"
+        },
+        "receipt_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "iss": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "iat": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "mandate_iss": {
+          "$ref": "#/$defs/https_url"
+        },
+        "jti": {
+          "$ref": "#/$defs/jti"
+        },
+        "sub": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "mandate_hash": {
+          "$ref": "#/$defs/sha256_b64u"
+        },
+        "human_mode": {
+          "enum": [
+            "direct",
+            "issuer"
+          ]
+        },
+        "agent_kid": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "request_hash": {
+          "$ref": "#/$defs/sha256_b64u"
+        },
+        "request_nonce": {
+          "$ref": "#/$defs/b64u"
+        },
+        "action": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,14})(\\.[0-9]{1,4})?$"
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "merchant": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            }
+          }
+        },
+        "decision": {
+          "enum": [
+            "accepted",
+            "rejected"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "revocation_status": {
+          "enum": [
+            "active",
+            "revoked",
+            "unknown",
+            "not_checked"
+          ]
+        },
+        "revocation_as_of": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "revocation_checked_at": {
+          "$ref": "#/$defs/numeric_date"
+        },
+        "usage_after": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "calls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "totalAmount": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,14})(\\.[0-9]{1,4})?$"
+            }
+          }
+        },
+        "prev_receipt_hash": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256_b64u"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result_ref": {
+          "type": "string",
+          "maxLength": 256
+        }
+      }
+    }
+  }
+}

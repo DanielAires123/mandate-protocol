@@ -1,0 +1,29 @@
+{
+  "name": "@mandate-protocol/verifier-api",
+  "version": "0.1.0",
+  "description": "Mandate Protocol v0.1 Verification & Instant Revocation API (Node HTTP & Cloudflare Workers)",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    },
+    "./worker": {
+      "types": "./dist/src/worker.d.ts",
+      "import": "./dist/src/worker.js"
+    }
+  },
+  "dependencies": {
+    "@mandate-protocol/sdk": "0.1.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/server.js",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

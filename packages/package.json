@@ -1,0 +1,20 @@
+{
+  "name": "@mandate-protocol/monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "sdk-ts",
+    "mcp-middleware",
+    "verifier-api"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@mandate-protocol/sdk && npm run build --workspace=@mandate-protocol/mcp-middleware && npm run build --workspace=@mandate-protocol/verifier-api",
+    "test": "npm run build && npm run test --workspace=@mandate-protocol/sdk && npm run test --workspace=@mandate-protocol/mcp-middleware && npm run test --workspace=@mandate-protocol/verifier-api",
+    "start:verifier": "npm run start --workspace=@mandate-protocol/verifier-api"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
