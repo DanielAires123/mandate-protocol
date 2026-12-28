@@ -1,7 +1,39 @@
 # Changelog
 
 All notable changes to Mandate Protocol and Mandate Studio are documented here.
-The wire protocol version stays `"0.1"` across the 0.1.x, 0.2.0, and 0.3.0 releases; the release numbers are milestones.
+The wire protocol version stays `"0.1"` across the 0.1.x, 0.2.0, 0.3.0, and 0.4.0 releases; the release numbers are milestones.
+
+## [0.4.0] - 2026-12-28
+
+Mandate Protocol & Mandate Studio **v0.4.0** — a consumer "Mandate Wallet" experience plus enterprise governance, runaway-loop protection, push kill-switch delivery, and a native Python SDK. Wire protocol version stays `"0.1"`; all 17 v0.1 test vectors remain unchanged and passing.
+
+### Mandate Studio
+
+- **Consumer "Mandate Wallet" View.** New **Wallet View** tab with Apple-Wallet-style AI Pass cards, a live budget/spend meter, a 1-tap **Freeze / Kill-Switch**, an Apple Pay / Face ID style incoming permission approval sheet (including Face ID Step-Up), and a plain-English activity feed.
+
+### SDK (`@mandate-protocol/sdk`)
+
+- **M-of-N Co-Signed Mandates (`multisig.ts`).** `issueCoSignedMandate` and `verifyCoSignedMandate`; duplicate `signerId`s count once; insufficient quorum is rejected with `MULTISIG_QUORUM_NOT_MET`.
+- **Sliding-Window Velocity Controls (`policy.ts`).** `policy.velocity` with `windowSeconds`, `maxCallsPerWindow` and `maxAmountPerWindow`; bursts are rejected with `VELOCITY_LIMIT_EXCEEDED`; velocity events persist across `InMemoryMandateStore`, `FileMandateStore` and `KvMandateStore`; sub-mandates cannot loosen parent velocity limits.
+- **Signed Kill-Switch Webhooks (`webhooks.ts`).** `buildRevocationWebhookEvent`, `signMandateWebhook`, `verifyMandateWebhook` and `WEBHOOK_HEADERS`; HMAC-SHA256 (`v1=`) or Ed25519 (`ed25519=`) signatures with timestamp replay protection.
+
+### Verifier API & MCP middleware
+
+- `POST /v1/webhooks/register` subscribes merchants/MCP servers; `POST /v1/revoke` dispatches signed `mandate.revoked` webhooks to subscribers.
+
+### Python SDK (`packages/sdk-py`)
+
+- New native `mandate-protocol` Python package (Python ≥ 3.10, `cryptography`): canonical JSON, pairwise subjects, intent hashing, Ed25519 and ES256 (P1363 + DER), mandate signing/verification, attenuation, agent requests, and plain-English descriptions, with bidirectional TypeScript ↔ Python signature interoperability tests.
+
+### Examples, CI & docs
+
+- New runnable example `examples/corporate-multisig/run.mjs` (2-of-3 treasury mandate, velocity limit, signed kill-switch webhook).
+- CI now runs the Python SDK tests and the corporate multisig example.
+- Specification extended with a v0.4.0 extensions section.
+
+### Verification
+
+- 111/111 TypeScript package tests, 8/8 Python SDK tests, 17/17 spec test vectors, Mandate Studio type-check and production build, and all three runnable examples exit 0.
 
 ## [0.3.0] - 2026-12-28
 

@@ -76,6 +76,8 @@ export function httpStatusForErrorCode(code: MandateErrorCode): number {
       return 400;
     case "REPLAY_DETECTED":
       return 409;
+    case "VELOCITY_LIMIT_EXCEEDED":
+      return 429;
     case "REVOCATION_CHECK_FAILED":
     case "REVOCATION_UNAVAILABLE":
       return 503;
@@ -92,6 +94,7 @@ export function httpStatusForErrorCode(code: MandateErrorCode): number {
     case "TIME_WINDOW_DENIED":
     case "STEP_UP_REQUIRED":
     case "GEO_DENIED":
+    case "MULTISIG_QUORUM_NOT_MET":
     default:
       return 403;
   }

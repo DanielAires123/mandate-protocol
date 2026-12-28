@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mandate-protocol"
+version = "0.4.0"
+description = "Mandate Protocol v0.4.0 — Native Python SDK for Cryptographic Human-to-Agent Delegation (LangChain, CrewAI, AutoGen, FastMCP)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "cryptography>=41.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["mandate_protocol*"]

@@ -9,6 +9,7 @@ import {
 } from "./crypto.js";
 import { verifyDelegationChain } from "./delegation.js";
 import {
+  checkVelocityLimit,
   minorUnitsToNumber,
   parseDecimalToMinorUnits,
   resolveExactAmount,
@@ -784,6 +785,17 @@ export async function verifyAgentRequest(
     }
   }
 
+  // 11b. Sliding-window velocity check (stops runaway agent loops before committing usage)
+  if (mp.policy?.velocity) {
+    const velEvents = store?.getVelocityEvents
+      ? await store.getVelocityEvents(mp.jti, now - mp.policy.velocity.windowSeconds)
+      : [];
+    const velRes = checkVelocityLimit(mp.policy.velocity, velEvents, reqAmt.minorUnits, now);
+    if (!velRes.ok) {
+      return buildResult("DENY", velRes.errorCode, velRes.reason, { usage: currentUsage });
+    }
+  }
+
   // 12. Commit nonce & usage to store
   let updatedUsage: MandateUsage = {
     spent: minorUnitsToNumber(parseDecimalToMinorUnits(currentUsage.spent) + reqAmt.minorUnits),
@@ -794,6 +806,13 @@ export async function verifyAgentRequest(
     const ttl = Math.max(60, mp.exp - now + maxSkew);
     await store.recordNonce(mp.jti, rp.nonce, ttl);
     updatedUsage = await store.recordUsage(mp.jti, reqAmt.numeric, 1);
+    if (mp.policy?.velocity && store.recordVelocityEvent) {
+      await store.recordVelocityEvent(
+        mp.jti,
+        { timestamp: now, amount: reqAmt.numeric },
+        now - mp.policy.velocity.windowSeconds,
+      );
+    }
   }
 
   const remainingBudget = maxAmt.hasAmount

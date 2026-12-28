@@ -38,13 +38,33 @@ export type MandateErrorCode =
   /** Request amount exceeds policy.stepUpThreshold without a valid fresh human step-up proof */
   | "STEP_UP_REQUIRED"
   /** Request country is missing or outside policy.allowedCountries */
-  | "GEO_DENIED";
+  | "GEO_DENIED"
+  /** M-of-N co-signed mandate did not meet required distinct trusted signer quorum */
+  | "MULTISIG_QUORUM_NOT_MET"
+  /** Request exceeded sliding-window velocity call or spend rate limit */
+  | "VELOCITY_LIMIT_EXCEEDED";
 
 export interface UtcHourWindow {
   /** Inclusive UTC start hour (0-23) */
   startHour: number;
   /** Exclusive UTC end hour (0-23); if endHour < startHour, window wraps past midnight; if equal, matches that single hour */
   endHour: number;
+}
+
+export interface VelocityLimit {
+  /** Sliding window duration in seconds (must be > 0) */
+  windowSeconds: number;
+  /** Optional maximum number of allowed calls within the sliding window */
+  maxCallsPerWindow?: number;
+  /** Optional maximum cumulative monetary amount within the sliding window */
+  maxAmountPerWindow?: number;
+}
+
+export interface VelocityEvent {
+  /** Unix timestamp (seconds) of the executed call */
+  timestamp: number;
+  /** Monetary amount of the executed call (0 for non-monetary calls) */
+  amount: number;
 }
 
 export interface MandatePolicy {
@@ -56,6 +76,8 @@ export interface MandatePolicy {
   stepUpThreshold?: number;
   /** Allowed ISO 3166-1 alpha-2 country codes (case-insensitive) */
   allowedCountries?: string[];
+  /** Optional sliding-window velocity controls to stop runaway agent loops */
+  velocity?: VelocityLimit;
 }
 
 export interface StepUpProof {
@@ -306,6 +328,10 @@ export interface MandateStateStore {
   recordNonce(jti: string, nonce: string, ttlSeconds?: number): Promise<void> | void;
   getUsage(jti: string): Promise<MandateUsage> | MandateUsage;
   recordUsage(jti: string, amountDelta: number, callsDelta: number): Promise<MandateUsage> | MandateUsage;
+  /** Optional sliding-window velocity event reader (returns events with timestamp >= sinceTimestamp) */
+  getVelocityEvents?(jti: string, sinceTimestamp: number): Promise<VelocityEvent[]> | VelocityEvent[];
+  /** Optional sliding-window velocity event writer */
+  recordVelocityEvent?(jti: string, event: VelocityEvent, pruneBeforeTimestamp?: number): Promise<void> | void;
 }
 
 export interface KeyPairBundle {

@@ -3,6 +3,7 @@ import type {
   MandateUsage,
   RevocationRecord,
   SignedExecutionReceipt,
+  VelocityEvent,
 } from "./types.js";
 
 /**
@@ -14,6 +15,7 @@ export class InMemoryMandateStore implements MandateStateStore {
   private readonly nonces = new Map<string, Map<string, number>>();
   private readonly usage = new Map<string, MandateUsage>();
   private readonly receipts: SignedExecutionReceipt[] = [];
+  private readonly velocityEvents = new Map<string, VelocityEvent[]>();
 
   isRevoked(jti: string): boolean {
     return this.revocations.has(jti);
@@ -77,6 +79,19 @@ export class InMemoryMandateStore implements MandateStateStore {
     };
     this.usage.set(jti, next);
     return { ...next };
+  }
+
+  getVelocityEvents(jti: string, sinceTimestamp: number): VelocityEvent[] {
+    const list = this.velocityEvents.get(jti);
+    if (!list) return [];
+    return list.filter((e) => e.timestamp >= sinceTimestamp).map((e) => ({ ...e }));
+  }
+
+  recordVelocityEvent(jti: string, event: VelocityEvent, pruneBeforeTimestamp?: number): void {
+    const list = this.velocityEvents.get(jti) ?? [];
+    const next = pruneBeforeTimestamp !== undefined ? list.filter((e) => e.timestamp >= pruneBeforeTimestamp) : list;
+    next.push({ timestamp: event.timestamp, amount: event.amount });
+    this.velocityEvents.set(jti, next);
   }
 
   saveReceipt(receipt: SignedExecutionReceipt): void {

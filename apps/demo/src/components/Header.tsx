@@ -1,4 +1,5 @@
 import {
+  Wallet,
   ShieldCheck,
   GitBranch,
   Flame,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 
 export type ActiveTab =
+  | "wallet"
   | "sandbox"
   | "delegation"
   | "attack-lab"
@@ -41,7 +43,7 @@ export function Header({
           </div>
           <div>
             <div className="brand-title">
-              Mandate Studio <span className="version-pill">v0.3.0</span>
+              Mandate Studio <span className="version-pill">v0.4.0</span>
             </div>
             <div className="brand-subtitle">
               Cryptographic Human-to-Agent Delegation &amp; Red Team Lab
@@ -50,6 +52,17 @@ export function Header({
         </div>
 
         <nav className="nav-tabs" aria-label="Main navigation" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "wallet"}
+            className={`nav-tab ${activeTab === "wallet" ? "active" : ""}`}
+            onClick={() => onTabChange("wallet")}
+          >
+            <Wallet size={14} />
+            Wallet View
+            <span className="tab-new-pill">New</span>
+          </button>
           <button
             type="button"
             role="tab"
@@ -127,7 +140,7 @@ export function Header({
           {chainValid ? <KeyRound size={12} /> : <AlertTriangle size={12} />}
           <span>
             {humanKeyThumbprint
-              ? `v0.3.0 · WebCrypto Active · ${chainValid ? "Chain Verified" : "Chain Tampered"}`
+              ? `v0.4.0 · WebCrypto Active · ${chainValid ? "Chain Verified" : "Chain Tampered"}`
               : "Initializing WebCrypto…"}
           </span>
         </div>

@@ -1,4 +1,4 @@
-# Mandate Protocol & Mandate Studio v0.3.0
+# Mandate Protocol & Mandate Studio v0.4.0
 
 **Passkey-signed, revocable, attenuable permissions for AI agents.**
 
@@ -7,6 +7,16 @@
 Let a person approve exactly what an agent may do — which actions, on which targets, up to what budget, until when — and let your MCP server or API verify that approval cryptographically before acting. v0.1.20 extends this to **chains of agents**: an orchestrator can hand a strictly narrower mandate to a specialist sub-agent, and no descendant can ever escalate beyond what the human granted.
 
 [Specification](./spec/PROTOCOL_v0.1.md) · [Delegation chains & v0.1.20 extensions](./spec/DELEGATION_CHAINS.md) · [Architecture](./docs/ARCHITECTURE.md) · [Changelog](./CHANGELOG.md) · [Security model](./spec/THREAT_MODEL.md) · [Mandate Studio](./apps/demo/)
+
+## What's new in v0.4.0
+
+v0.4.0 adds an everyday-user experience to Mandate Studio and enterprise controls for corporate and agent-ecosystem deployments:
+
+- **Consumer "Mandate Wallet" View in Mandate Studio.** A new **Wallet View** tab presents AI permissions as Apple-Wallet-style AI Pass cards with a live spend meter, a 1-tap **Freeze / Kill-Switch**, an Apple Pay / Face ID style incoming permission approval sheet (including Face ID Step-Up for higher amounts), and a plain-English activity feed — alongside the existing developer studio tabs.
+- **M-of-N Co-Signed Mandates.** `issueCoSignedMandate` / `verifyCoSignedMandate` require `threshold` distinct trusted human ES256 co-signers (e.g. 2-of-3 of CFO, CTO, Legal) for high-value corporate treasury mandates. Duplicate `signerId`s are counted once, and fewer than `threshold` valid distinct signatures are rejected with `MULTISIG_QUORUM_NOT_MET`.
+- **Sliding-Window Velocity Controls.** Optional `policy.velocity` (`{ windowSeconds, maxCallsPerWindow?, maxAmountPerWindow? }`) stops runaway agent loops from draining a valid budget in milliseconds; bursts inside `[now - windowSeconds, now]` are rejected with `VELOCITY_LIMIT_EXCEEDED`. Velocity events persist in `InMemoryMandateStore`, `FileMandateStore` and `KvMandateStore`, and sub-mandates cannot loosen a parent's velocity limits.
+- **Signed Kill-Switch Webhooks.** `buildRevocationWebhookEvent`, `signMandateWebhook` and `verifyMandateWebhook` deliver real-time `mandate.revoked` push notifications signed with `X-Mandate-Webhook-Timestamp` and `X-Mandate-Webhook-Signature` (`v1=<hex-hmac-sha256>` or `ed25519=<base64url>`), with constant-time verification and replay-window enforcement. The Verifier API exposes `POST /v1/webhooks/register` and dispatches signed revocation events on `POST /v1/revoke`.
+- **Native Python SDK (`packages/sdk-py`).** The `mandate-protocol` Python package (built on `cryptography`) targets LangChain, CrewAI, AutoGen and FastMCP builders: canonical JSON, pairwise `did:mandate:pwh:…` subjects, `compute_intent_hash`, Ed25519 and ES256 (P1363 + DER) signing/verification, attenuation checks and plain-English descriptions, with verified bidirectional TypeScript ↔ Python signature interoperability.
 
 ## What's new in v0.3.0
 
@@ -50,6 +60,7 @@ Mandate Studio (`apps/demo/`) runs entirely in the browser with real WebCrypto (
 
 | Tab | What it shows |
 |---|---|
+| **Wallet View** (v0.4.0) | Consumer "Mandate Wallet": Apple-Wallet-style AI Pass cards, live spend meter, 1-tap Freeze / Kill-Switch, Apple Pay / Face ID style approval sheet, and a plain-English activity feed |
 | **Mandate Studio** | Create, sign and inspect a human mandate with policy presets and a live plain-English "Digital Power of Attorney" preview; simulate agent requests, including an interactive Passkey Step-Up approval; kill-switch vault |
 | **Delegation DAG** | Live graph of Human → Agent → Sub-Agent delegation, with each hop's attenuated scopes and budget |
 | **Red Team Lab** | Five live attacks — prompt injection, scope escalation, token replay, kill-switch, and argument tampering with a reused `intentHash` (v0.2.0) — and the exact error code each one triggers |
@@ -159,6 +170,21 @@ Build the packages first (`cd packages && npm install && npm run build`), then f
 ```bash
 node examples/multi-agent-travel/run.mjs   # Human -> Agent A -> Sub-Agent B: allow, escalation, cascading revocation
 node examples/mcp-payment-guard/run.mjs    # MCP payment guard: pairwise sub, describeMandate, intentHash firewall + live recomputation, compliance export
+node examples/corporate-multisig/run.mjs   # v0.4.0: 2-of-3 co-signed treasury mandate, sliding-window velocity limit, signed kill-switch webhook
+```
+
+## Python SDK
+
+The native Python SDK lives in [`packages/sdk-py/`](./packages/sdk-py/) (`mandate-protocol` v0.4.0, Python ≥ 3.10):
+
+```bash
+cd packages/sdk-py
+python3 -m pip install -e .                          # installs the cryptography dependency
+python3 -m unittest discover -s tests -v            # 8 tests, including TypeScript <-> Python interop
+```
+
+```python
+from mandate_protocol import canonicalize, compute_intent_hash, describe_mandate, verify_mandate
 ```
 
 ## CLI
@@ -185,6 +211,7 @@ node cli/dist/cli.js describe <mandate.json>   # plain-English summary
 | Path | Contents |
 |---|---|
 | [`spec/`](./spec/) | [`PROTOCOL_v0.1.md`](./spec/PROTOCOL_v0.1.md), [`DELEGATION_CHAINS.md`](./spec/DELEGATION_CHAINS.md), [`CRYPTO_SPEC.md`](./spec/CRYPTO_SPEC.md), [`THREAT_MODEL.md`](./spec/THREAT_MODEL.md), JSON Schemas (Draft 2020-12), test vectors, and a Portuguese security summary |
+| [`packages/sdk-py/`](./packages/sdk-py/) | Native Python SDK (`mandate-protocol`) for LangChain, CrewAI, AutoGen and FastMCP |
 | [`packages/`](./packages/) | TypeScript monorepo: [`sdk-ts`](./packages/sdk-ts/) (`@mandate-protocol/sdk`), [`mcp-middleware`](./packages/mcp-middleware/) (`@mandate-protocol/mcp-middleware`), [`verifier-api`](./packages/verifier-api/) (`@mandate-protocol/verifier-api`, Node + Cloudflare Workers), [`cli`](./packages/cli/) (`mandate`) |
 | [`apps/demo/`](./apps/demo/) | Mandate Studio: interactive React + Vite app |
 | [`examples/`](./examples/) | Runnable Node examples |
@@ -198,6 +225,14 @@ cd packages
 npm install
 npm run build
 npm test
+```
+
+Python SDK tests:
+
+```bash
+cd packages/sdk-py
+python3 -m pip install cryptography
+python3 -m unittest discover -s tests -v
 ```
 
 Spec test vectors and schema validation (Python 3; vectors need the `cryptography` package, schemas need `jsonschema`):
@@ -217,7 +252,7 @@ npm run start:verifier
 
 Endpoints include `POST /v1/verify`, `POST /v1/verify-chain`, `POST /v1/revoke`, `GET /v1/ledger`, `POST /v1/ledger/verify`, `GET /v1/receipts`, `POST /v1/receipts/verify`, `GET /.well-known/mandate-jwks.json`, `POST /v1/webauthn/challenge`, `POST /v1/webauthn/register`, and `POST /v1/webauthn/verify`.
 
-## Security Architecture & Verification (v0.3.0)
+## Security Architecture & Verification
 
 Mandate Protocol v0.3.0 implements end-to-end cryptographic enforcement across consent, delegation, transport, storage, privacy, and audit:
 
@@ -227,6 +262,7 @@ Mandate Protocol v0.3.0 implements end-to-end cryptographic enforcement across c
 - **Transport integrity (RFC 9421):** HTTP Fetch and Express middlewares optionally enforce RFC 9421 HTTP Message Signatures (`Signature-Input`, `Signature`, `Content-Digest`) over method, authority, target URI, body digest, and mandate headers.
 - **Crash-safe persistence & tamper-evident audit:** `FileMandateStore` / `KvMandateStore` persist revocations, replay nonces, and cumulative spend; `FileReceiptLedger` / `KvReceiptLedger` persist SHA-256 hash-chained receipts with integrity verification on load and `0.3.0` compliance bundle export.
 - **Pairwise privacy hygiene:** `derivePairwiseSubject` prevents cross-audience subject correlation (`did:mandate:pwh:…`), reinforced by `assertNoPiiCorrelation` and `sanitizeMetadataForPrivacy` to prevent accidental PII leakage in auxiliary metadata.
+- **Enterprise quorum, velocity and push revocation (v0.4.0):** M-of-N co-signed mandates deduplicate signers before counting quorum, sliding-window velocity limits cap calls and spend per window, and kill-switch `mandate.revoked` webhooks are signed (HMAC-SHA256 or Ed25519) and replay-protected.
 - **Automated adversarial verification:** Every threat vector in [`spec/THREAT_MODEL.md`](./spec/THREAT_MODEL.md) is continuously tested by the automated monorepo security suite (`packages/sdk-ts/test/security-audit.test.ts`, middleware, verifier API, CLI, and 17/17 cross-language cryptographic test vectors in `spec/test-vectors/`).
 
 ## License

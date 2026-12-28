@@ -570,3 +570,14 @@ Mandate Protocol **v0.2.0** preserves full wire compatibility with `version: "0.
 3. **Compact Wire Token Mode (`mp1.`):** `X-Mandate-Token` / `X-Mandate-Proof` HTTP headers and MCP `_meta["protocol.mandate/authorization"]` `{ token, proof }` envelopes are accepted seamlessly alongside structured JSON envelopes.
 4. **Key Rotation (`KeyRegistry` / `kid`) & Verifier Discovery:** Verifiers expose `GET /.well-known/mandate-jwks.json` (RFC 7517/8037 JWKS including retired keys for historical audit) and `POST /v1/receipts/verify`.
 5. **Single-Use Interactive Step-Up Challenges & Plain-English Translator:** `createStepUpChallenge()` / `completeStepUpChallenge()` bind high-value approvals to a single-use nonce + action + target; `describeMandate()`, `MANDATE_PRESETS`, and `mandate describe <file>` translate mandates into clear human-readable English.
+
+---
+
+## 15. v0.4.0 Extensions — Enterprise Quorum, Velocity Controls, Signed Webhooks & Python SDK
+
+Mandate Protocol **v0.4.0** maintains 100% wire compatibility with `version: "0.1"` (all 17/17 v0.1 test vectors remain unchanged and passing) while adding enterprise governance, runaway-loop protection, push kill-switch delivery, and cross-language Python support:
+
+1. **M-of-N Co-Signed Mandates (`CoSignedMandate`):** High-value corporate treasury mandates may require `threshold` distinct trusted human ES256 co-signers (`issueCoSignedMandate` / `verifyCoSignedMandate`). Verifiers deduplicate `signerId` to block duplicate-signature quorum forgery and reject with `MULTISIG_QUORUM_NOT_MET` (HTTP 403) when fewer than `threshold` distinct trusted signatures verify.
+2. **Sliding-Window Velocity Controls (`policy.velocity`):** Optional `{ windowSeconds, maxCallsPerWindow?, maxAmountPerWindow? }` constraints stop runaway agent loops from draining a valid budget in milliseconds. Verifiers evaluate `[now - windowSeconds, now]` before recording usage, reject bursts with `VELOCITY_LIMIT_EXCEEDED` (HTTP 429), persist velocity events across `InMemoryMandateStore`, `FileMandateStore`, and `KvMandateStore`, and prevent sub-mandates from loosening parent velocity limits.
+3. **Signed Kill-Switch Webhooks (`mandate.revoked`):** Real-time revocation push events signed with `X-Mandate-Webhook-Timestamp` and `X-Mandate-Webhook-Signature` (`v1=<hex-hmac-sha256>` or `ed25519=<base64url>`) with constant-time verification and replay-window enforcement. Verifier API exposes `POST /v1/webhooks/register` and dispatches signed `mandate.revoked` notifications on `POST /v1/revoke`.
+4. **Native Python SDK (`packages/sdk-py/`, `mandate-protocol` v0.4.0):** Installable Python package built on `cryptography` providing canonical JSON, pairwise Proof-of-Humanity subjects (`did:mandate:pwh:...`), anti-prompt-injection `compute_intent_hash`, Ed25519 & ES256 (P1363 + DER) signing/verification, attenuation checks, and plain-English descriptions — verified byte-for-byte interoperable with `@mandate-protocol/sdk`.

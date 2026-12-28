@@ -6,6 +6,8 @@ import type {
   SignedAgentRequest,
   StepUpProof,
   UtcHourWindow,
+  VelocityEvent,
+  VelocityLimit,
 } from "./types.js";
 
 /** Fixed-point scale (6 decimal places = micro-units) for exact integer arithmetic without float drift */
@@ -423,6 +425,78 @@ export async function verifyPolicyFirewall(
         ok: false,
         errorCode: "GEO_DENIED",
         reason: `Country "${effectiveCountry}" is not permitted by mandate policy.allowedCountries [${[...allowedSet].join(", ")}]`,
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
+/**
+ * Evaluates sliding-window velocity controls ([now - windowSeconds, now]) to stop runaway
+ * agent loops from draining a valid budget or hammering an API in milliseconds.
+ */
+export function checkVelocityLimit(
+  velocity: VelocityLimit,
+  events: VelocityEvent[],
+  incomingAmountMinorUnits: bigint,
+  now: number,
+): PolicyFirewallResult {
+  if (
+    typeof velocity.windowSeconds !== "number" ||
+    !Number.isFinite(velocity.windowSeconds) ||
+    velocity.windowSeconds <= 0
+  ) {
+    return {
+      ok: false,
+      errorCode: "INVALID_MANDATE",
+      reason: "Mandate policy.velocity.windowSeconds must be a positive number",
+    };
+  }
+
+  const windowStart = now - velocity.windowSeconds;
+  const activeEvents = events.filter((e) => e.timestamp >= windowStart && e.timestamp <= now);
+
+  if (velocity.maxCallsPerWindow !== undefined) {
+    if (!Number.isInteger(velocity.maxCallsPerWindow) || velocity.maxCallsPerWindow < 0) {
+      return {
+        ok: false,
+        errorCode: "INVALID_MANDATE",
+        reason: "Mandate policy.velocity.maxCallsPerWindow must be a non-negative integer",
+      };
+    }
+    if (activeEvents.length + 1 > velocity.maxCallsPerWindow) {
+      return {
+        ok: false,
+        errorCode: "VELOCITY_LIMIT_EXCEEDED",
+        reason: `Velocity call limit exceeded (${activeEvents.length + 1} > ${velocity.maxCallsPerWindow} calls in ${velocity.windowSeconds}s window)`,
+      };
+    }
+  }
+
+  if (velocity.maxAmountPerWindow !== undefined) {
+    let maxWindowMinor: bigint;
+    try {
+      maxWindowMinor = parseDecimalToMinorUnits(velocity.maxAmountPerWindow);
+    } catch {
+      return {
+        ok: false,
+        errorCode: "INVALID_MANDATE",
+        reason: "Mandate policy.velocity.maxAmountPerWindow is invalid",
+      };
+    }
+
+    let windowSpentMinor = 0n;
+    for (const ev of activeEvents) {
+      if (typeof ev.amount === "number" && Number.isFinite(ev.amount) && ev.amount > 0) {
+        windowSpentMinor += parseDecimalToMinorUnits(ev.amount);
+      }
+    }
+    if (windowSpentMinor + incomingAmountMinorUnits > maxWindowMinor) {
+      return {
+        ok: false,
+        errorCode: "VELOCITY_LIMIT_EXCEEDED",
+        reason: `Velocity spend limit exceeded (${minorUnitsToNumber(windowSpentMinor + incomingAmountMinorUnits)} > ${velocity.maxAmountPerWindow} in ${velocity.windowSeconds}s window)`,
       };
     }
   }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Share2, Check, CheckCircle2, XCircle, X, Info } from "lucide-react";
 import { Header, type ActiveTab } from "./components/Header";
+import { WalletViewTab } from "./components/WalletViewTab";
 import { MandateSigner } from "./components/MandateSigner";
 import {
   AgentSimulator,
@@ -352,6 +353,16 @@ export function App() {
     recordReceiptToLedger(denyReceipt, "sandbox", wire);
   };
 
+  const handleUpdateMandateSpent = useCallback((mandateId: string, updatedSpentCents: number) => {
+    setMandates((prev) =>
+      prev.map((m) =>
+        m.payload.mandate_id === mandateId
+          ? { ...m, runtime: { ...m.runtime, spent_cents: updatedSpentCents } }
+          : m
+      )
+    );
+  }, []);
+
   const handleRevokeMandate = (mandateId: string) => {
     revokedIdsRef.current.add(mandateId);
     const revokedAt = new Date().toISOString();
@@ -467,6 +478,24 @@ export function App() {
       )}
 
       <main className="main-content">
+        {activeTab === "wallet" && (
+          <WalletViewTab
+            mandates={mandates}
+            selectedMandateId={selectedMandateId}
+            onSelectMandate={setSelectedMandateId}
+            humanKey={humanKey}
+            verifierKey={verifierKey}
+            revokedMandateIds={revokedIdsRef.current}
+            seenNonces={seenNoncesRef.current}
+            usedStepUpChallengeIds={usedStepUpIdsRef.current}
+            ledger={ledger}
+            onIssueMandate={handleIssueMandate}
+            onRevokeMandate={handleRevokeMandate}
+            onUpdateMandateSpent={handleUpdateMandateSpent}
+            onRecordReceipt={recordReceiptToLedger}
+          />
+        )}
+
         {activeTab === "sandbox" && (
           <>
             {showExplainer && (
@@ -493,7 +522,7 @@ export function App() {
             <div className="hero-strip">
               <div>
                 <div className="hero-eyebrow">
-                  Mandate Protocol v0.3.0 · Real Browser WebCrypto ECDSA P-256 &amp; WebAuthn
+                  Mandate Protocol v0.4.0 · Real Browser WebCrypto ECDSA P-256 &amp; WebAuthn
                 </div>
                 <h1>Cryptographic Human-to-Agent Delegation Studio</h1>
                 <p>

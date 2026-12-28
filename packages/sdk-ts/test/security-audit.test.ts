@@ -164,10 +164,10 @@ test("v0.3.0 AUDIT: FileReceiptLedger persists across restarts, exports v0.3.0 b
       organization: "Mandate Security Lab",
       purpose: "v0.3.0 Persistence Audit",
     });
-    assert.equal(bundle.version, "0.3.0");
+    assert.equal(bundle.version, "0.4.0");
     assert.equal(bundle.verification.valid, true);
     assert.equal(bundle.summary.totalAmountByCurrency["EUR"], 65);
-    assert.ok(bundle.markdown.includes("`0.3.0`"));
+    assert.ok(bundle.markdown.includes("`0.4.0`"));
 
     // Tamper 1 byte in persisted JSON on disk
     const tampered = readFileSync(filePath, "utf8").replace('"amount": 25', '"amount": 99');
@@ -202,7 +202,7 @@ test("v0.3.0 AUDIT: KvReceiptLedger persists hash-chain in async KV and detects 
     organization: "Edge Worker Inc.",
     purpose: "KV Audit",
   });
-  assert.equal(bundle.version, "0.3.0");
+  assert.equal(bundle.version, "0.4.0");
   assert.equal(bundle.entryCount, 2);
 
   // Tamper KV payload directly

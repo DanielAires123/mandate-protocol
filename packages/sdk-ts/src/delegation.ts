@@ -8,6 +8,7 @@ import {
   resolveTrustedHumanKey,
 } from "./mandate.js";
 import {
+  checkVelocityLimit,
   minorUnitsToNumber,
   parseDecimalToMinorUnits,
   resolveExactAmount,
@@ -225,6 +226,40 @@ function mergeAttenuatedPolicy(
       }
     }
     merged.allowedUtcHours = cw;
+  }
+
+  // velocity: child may only tighten limits (windowSeconds >= parent, maxCalls/maxAmount <= parent)
+  if (childPolicy.velocity !== undefined) {
+    const cv = childPolicy.velocity;
+    if (typeof cv.windowSeconds !== "number" || !Number.isFinite(cv.windowSeconds) || cv.windowSeconds <= 0) {
+      return { ok: false, reason: "Child policy.velocity.windowSeconds must be a positive number" };
+    }
+    if (parentPolicy?.velocity !== undefined) {
+      const pv = parentPolicy.velocity;
+      if (cv.windowSeconds < pv.windowSeconds) {
+        return {
+          ok: false,
+          reason: `Child policy.velocity.windowSeconds (${cv.windowSeconds}) cannot be shorter than parent (${pv.windowSeconds})`,
+        };
+      }
+      if (pv.maxCallsPerWindow !== undefined) {
+        if (cv.maxCallsPerWindow === undefined || cv.maxCallsPerWindow > pv.maxCallsPerWindow) {
+          return {
+            ok: false,
+            reason: `Child policy.velocity.maxCallsPerWindow cannot exceed parent (${pv.maxCallsPerWindow})`,
+          };
+        }
+      }
+      if (pv.maxAmountPerWindow !== undefined) {
+        if (cv.maxAmountPerWindow === undefined || parseDecimalToMinorUnits(cv.maxAmountPerWindow) > parseDecimalToMinorUnits(pv.maxAmountPerWindow)) {
+          return {
+            ok: false,
+            reason: `Child policy.velocity.maxAmountPerWindow cannot exceed parent (${pv.maxAmountPerWindow})`,
+          };
+        }
+      }
+    }
+    merged.velocity = cv;
   }
 
   return { ok: true, policy: merged };
@@ -906,6 +941,22 @@ export async function verifyDelegationChain(
     }
   }
 
+  // Sliding-window velocity enforcement across every link in the chain with a velocity policy
+  for (const link of allConstraints) {
+    if (link.policy?.velocity) {
+      const velEvents = store?.getVelocityEvents
+        ? await store.getVelocityEvents(link.jti, now - link.policy.velocity.windowSeconds)
+        : [];
+      const velRes = checkVelocityLimit(link.policy.velocity, velEvents, reqAmt.minorUnits, now);
+      if (!velRes.ok) {
+        return buildResult("DENY", velRes.errorCode, velRes.reason, {
+          effectiveAgentPublicKey: current.activeAgentKey,
+          delegationDepth: current.depth,
+        });
+      }
+    }
+  }
+
   // Commit nonce & usage across the chain
   let leafUsage = { spent: reqAmt.numeric, calls: 1, lastUsedAt: now };
   if (store) {
@@ -913,6 +964,13 @@ export async function verifyDelegationChain(
     await store.recordNonce(current.jti, rp.nonce, ttl);
     for (const link of allConstraints) {
       const u = await store.recordUsage(link.jti, reqAmt.numeric, 1);
+      if (link.policy?.velocity && store.recordVelocityEvent) {
+        await store.recordVelocityEvent(
+          link.jti,
+          { timestamp: now, amount: reqAmt.numeric },
+          now - link.policy.velocity.windowSeconds,
+        );
+      }
       if (link.jti === current.jti) {
         leafUsage = { ...u, lastUsedAt: u.lastUsedAt ?? now };
       }

@@ -4,9 +4,11 @@ import {
   MANDATE_HEADERS,
   ReceiptLedger,
   WebAuthnRpServer,
+  buildRevocationWebhookEvent,
   decodeMandateHeaders,
   encodeReceiptHeader,
   generateVerifierKeyPair,
+  signMandateWebhook,
   verifyAgentRequest,
   verifyDelegationChain,
   verifyExecutionReceipt,
@@ -16,10 +18,71 @@ import {
   type SignedAgentRequest,
   type SignedExecutionReceipt,
   type SignedMandate,
+  type SignedMandateWebhook,
   type SignedSubMandate,
   type WebAuthnRpServerOptions,
   type WebAuthnVerifyOptions,
 } from "@mandate-protocol/sdk";
+
+export interface WebhookSubscription {
+  id: string;
+  url: string;
+  secret: string;
+  events: string[];
+  createdAt: number;
+}
+
+export interface WebhookDeliveryResult {
+  subscriptionId: string;
+  url: string;
+  ok: boolean;
+  status?: number;
+  error?: string;
+}
+
+export type WebhookDeliverFn = (
+  url: string,
+  payload: SignedMandateWebhook,
+) => Promise<{ ok: boolean; status?: number } | Response | void>;
+
+/**
+ * Registry for signed kill-switch webhook subscribers (`mandate.revoked`).
+ */
+export class WebhookRegistry {
+  private readonly subscriptions: WebhookSubscription[] = [];
+
+  register(input: { url: string; secret: string; events?: string[] }): WebhookSubscription {
+    if (!input.url || typeof input.url !== "string" || !/^https?:\/\//i.test(input.url.trim())) {
+      throw new Error("Webhook url must be a valid http(s) URL");
+    }
+    if (!input.secret || typeof input.secret !== "string" || input.secret.trim().length === 0) {
+      throw new Error("Webhook secret must be a non-empty string");
+    }
+    const events =
+      Array.isArray(input.events) && input.events.length > 0
+        ? input.events.filter((e): e is string => typeof e === "string" && e.length > 0)
+        : ["mandate.revoked"];
+    const sub: WebhookSubscription = {
+      id: globalThis.crypto.randomUUID(),
+      url: input.url.trim(),
+      secret: input.secret,
+      events,
+      createdAt: Math.floor(Date.now() / 1000),
+    };
+    this.subscriptions.push(sub);
+    return { ...sub };
+  }
+
+  list(): WebhookSubscription[] {
+    return this.subscriptions.map((s) => ({ ...s }));
+  }
+
+  getSubscribersFor(eventName: string): WebhookSubscription[] {
+    return this.subscriptions
+      .filter((s) => s.events.includes("*") || s.events.includes(eventName))
+      .map((s) => ({ ...s }));
+  }
+}
 
 export interface VerifierAppOptions {
   store?: InMemoryMandateStore;
@@ -31,6 +94,9 @@ export interface VerifierAppOptions {
   webauthnOptions?: WebAuthnVerifyOptions;
   webauthnRp?: WebAuthnRpServer;
   webauthnRpConfig?: WebAuthnRpServerOptions;
+  webhookRegistry?: WebhookRegistry;
+  /** Optional injectable webhook delivery transport for deterministic testing (defaults to global fetch) */
+  deliverWebhook?: WebhookDeliverFn;
   corsOrigin?: string;
   /** Explicitly trusted human keys: sub -> P-256 public key (base64url SPKI or PEM) */
   trustedHumanKeys?: Record<string, string>;
@@ -55,6 +121,7 @@ export interface VerifierApp {
   ledger: ReceiptLedger;
   keyRegistry: KeyRegistry;
   webauthnRp: WebAuthnRpServer;
+  webhookRegistry: WebhookRegistry;
   verifierId: string;
   getVerifierKeyPair: () => Promise<KeyPairBundle>;
 }
@@ -95,6 +162,8 @@ function statusForDeny(errorCode?: string): number {
       return 400;
     case "REPLAY_DETECTED":
       return 409;
+    case "VELOCITY_LIMIT_EXCEEDED":
+      return 429;
     case "REVOCATION_CHECK_FAILED":
     case "REVOCATION_UNAVAILABLE":
       return 503;
@@ -107,7 +176,18 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
   const store = options.store ?? new InMemoryMandateStore();
   const ledger = options.ledger ?? new ReceiptLedger();
   const keyRegistry = options.keyRegistry ?? new KeyRegistry();
-  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.3.0";
+  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.4.0";
+  const webhookRegistry = options.webhookRegistry ?? new WebhookRegistry();
+  const deliverWebhook: WebhookDeliverFn =
+    options.deliverWebhook ??
+    (async (targetUrl, signed) => {
+      const res = await globalThis.fetch(targetUrl, {
+        method: "POST",
+        headers: signed.headers,
+        body: signed.rawBody,
+      });
+      return { ok: res.ok, status: res.status };
+    });
   const webauthnRp =
     options.webauthnRp ??
     new WebAuthnRpServer(
@@ -159,7 +239,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         {
           status: "ok",
           version: "0.1",
-          sdkVersion: "0.3.0",
+          sdkVersion: "0.4.0",
           verifierId,
           verifierPublicKey: kp.publicKeyBase64Url,
           ledgerSize: ledger.size(),
@@ -417,6 +497,44 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
       );
     }
 
+    // POST /v1/webhooks/register
+    if (request.method === "POST" && pathname === "/v1/webhooks/register") {
+      let body: { url?: string; secret?: string; events?: string[] };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return jsonResponse({ error: "Invalid JSON body" }, 400, corsOrigin);
+      }
+
+      if (!body.url || typeof body.url !== "string" || !body.secret || typeof body.secret !== "string") {
+        return jsonResponse({ error: "Fields 'url' and 'secret' are required" }, 400, corsOrigin);
+      }
+
+      try {
+        const sub = webhookRegistry.register({
+          url: body.url,
+          secret: body.secret,
+          ...(body.events !== undefined ? { events: body.events } : {}),
+        });
+        return jsonResponse(
+          {
+            id: sub.id,
+            url: sub.url,
+            events: sub.events,
+            createdAt: sub.createdAt,
+          },
+          201,
+          corsOrigin,
+        );
+      } catch (err) {
+        return jsonResponse(
+          { error: err instanceof Error ? err.message : "Invalid webhook subscription" },
+          400,
+          corsOrigin,
+        );
+      }
+    }
+
     // POST /v1/revoke
     if (request.method === "POST" && pathname === "/v1/revoke") {
       let body: { jti?: string; reason?: string; revokedBy?: string };
@@ -431,10 +549,46 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
       }
 
       const record = store.revoke(body.jti, body.reason, body.revokedBy);
+      const subscribers = webhookRegistry.getSubscribersFor("mandate.revoked");
+      const webhookDeliveries: WebhookDeliveryResult[] = [];
+      if (subscribers.length > 0) {
+        const event = buildRevocationWebhookEvent({
+          jti: record.jti,
+          revokedAt: record.revokedAt,
+          ...(record.reason !== undefined ? { reason: record.reason } : {}),
+          ...(record.revokedBy !== undefined ? { revokedBy: record.revokedBy } : {}),
+        });
+        for (const sub of subscribers) {
+          try {
+            const signed = await signMandateWebhook(event, sub.secret);
+            const res = await deliverWebhook(sub.url, signed);
+            if (res && typeof res === "object" && "ok" in res) {
+              webhookDeliveries.push({
+                subscriptionId: sub.id,
+                url: sub.url,
+                ok: Boolean(res.ok),
+                ...("status" in res && typeof res.status === "number" ? { status: res.status } : {}),
+              });
+            } else {
+              webhookDeliveries.push({ subscriptionId: sub.id, url: sub.url, ok: true });
+            }
+          } catch (err) {
+            webhookDeliveries.push({
+              subscriptionId: sub.id,
+              url: sub.url,
+              ok: false,
+              error: err instanceof Error ? err.message : "Webhook delivery failed",
+            });
+          }
+        }
+      }
+
       return jsonResponse(
         {
           revoked: true,
           ...record,
+          webhooksDelivered: webhookDeliveries.filter((d) => d.ok).length,
+          webhookDeliveries,
         },
         200,
         corsOrigin,
@@ -623,6 +777,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
     ledger,
     keyRegistry,
     webauthnRp,
+    webhookRegistry,
     verifierId,
     getVerifierKeyPair,
   };

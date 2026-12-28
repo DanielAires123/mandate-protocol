@@ -15,3 +15,5 @@ export * from "./describe.js";
 export * from "./rfc9421.js";
 export * from "./webauthn-rp.js";
 export * from "./federation.js";
+export * from "./multisig.js";
+export * from "./webhooks.js";

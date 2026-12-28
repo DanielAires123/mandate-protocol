@@ -91,6 +91,19 @@ export function describeMandate(
     if (policy.allowedCountries && policy.allowedCountries.length > 0) {
       clauses.push(`only from ${policy.allowedCountries.map((c) => c.toUpperCase()).join(", ")}`);
     }
+    if (policy.velocity) {
+      const vParts: string[] = [];
+      if (policy.velocity.maxCallsPerWindow !== undefined) {
+        vParts.push(`max ${policy.velocity.maxCallsPerWindow} calls`);
+      }
+      if (policy.velocity.maxAmountPerWindow !== undefined) {
+        const vAmt = formatAmount(policy.velocity.maxAmountPerWindow, undefined, p.currency);
+        if (vAmt) vParts.push(`max ${vAmt}`);
+      }
+      if (vParts.length > 0) {
+        clauses.push(`velocity limit: ${vParts.join(" / ")} per ${policy.velocity.windowSeconds}s`);
+      }
+    }
   }
 
   if (clauses.length > 0) {

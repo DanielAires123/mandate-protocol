@@ -213,7 +213,7 @@ export interface AuditLogEntry {
   simulated_replay?: boolean;
 }
 
-export type LedgerSource = "sandbox" | "delegation-dag" | "red-team-lab";
+export type LedgerSource = "wallet" | "sandbox" | "delegation-dag" | "red-team-lab";
 
 export interface HashChainLedgerEntry {
   index: number;

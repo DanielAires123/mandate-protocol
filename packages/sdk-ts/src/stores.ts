@@ -5,6 +5,7 @@ import type {
   MandateUsage,
   RevocationRecord,
   SignedExecutionReceipt,
+  VelocityEvent,
 } from "./types.js";
 
 interface PersistedMandateState {
@@ -13,6 +14,7 @@ interface PersistedMandateState {
   nonces: Record<string, Record<string, number>>;
   usage: Record<string, MandateUsage>;
   receipts: SignedExecutionReceipt[];
+  velocityEvents?: Record<string, VelocityEvent[]>;
 }
 
 function emptyState(): PersistedMandateState {
@@ -22,6 +24,7 @@ function emptyState(): PersistedMandateState {
     nonces: {},
     usage: {},
     receipts: [],
+    velocityEvents: {},
   };
 }
 
@@ -57,6 +60,7 @@ export class FileMandateStore implements MandateStateStore {
       nonces: parsed.nonces && typeof parsed.nonces === "object" ? parsed.nonces : {},
       usage: parsed.usage && typeof parsed.usage === "object" ? parsed.usage : {},
       receipts: Array.isArray(parsed.receipts) ? parsed.receipts : [],
+      velocityEvents: parsed.velocityEvents && typeof parsed.velocityEvents === "object" ? parsed.velocityEvents : {},
     };
   }
 
@@ -152,6 +156,23 @@ export class FileMandateStore implements MandateStateStore {
     return { ...next };
   }
 
+  getVelocityEvents(jti: string, sinceTimestamp: number): VelocityEvent[] {
+    const list = this.state.velocityEvents?.[jti];
+    if (!Array.isArray(list)) return [];
+    return list.filter((e) => e.timestamp >= sinceTimestamp).map((e) => ({ ...e }));
+  }
+
+  recordVelocityEvent(jti: string, event: VelocityEvent, pruneBeforeTimestamp?: number): void {
+    if (!this.state.velocityEvents) {
+      this.state.velocityEvents = {};
+    }
+    const existing = this.state.velocityEvents[jti] ?? [];
+    const next = pruneBeforeTimestamp !== undefined ? existing.filter((e) => e.timestamp >= pruneBeforeTimestamp) : existing;
+    next.push({ timestamp: event.timestamp, amount: event.amount });
+    this.state.velocityEvents[jti] = next;
+    this.persist();
+  }
+
   saveReceipt(receipt: SignedExecutionReceipt): void {
     this.state.receipts.push(receipt);
     this.persist();
@@ -204,6 +225,10 @@ export class KvMandateStore implements MandateStateStore {
 
   private usageKey(jti: string): string {
     return `${this.prefix}usage:${jti}`;
+  }
+
+  private velocityKey(jti: string): string {
+    return `${this.prefix}vel:${jti}`;
   }
 
   async isRevoked(jti: string): Promise<boolean> {
@@ -277,5 +302,33 @@ export class KvMandateStore implements MandateStateStore {
     };
     await this.kv.put(this.usageKey(jti), JSON.stringify(next));
     return next;
+  }
+
+  async getVelocityEvents(jti: string, sinceTimestamp: number): Promise<VelocityEvent[]> {
+    const raw = await this.kv.get(this.velocityKey(jti));
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as VelocityEvent[];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((e) => typeof e.timestamp === "number" && e.timestamp >= sinceTimestamp);
+    } catch {
+      return [];
+    }
+  }
+
+  async recordVelocityEvent(jti: string, event: VelocityEvent, pruneBeforeTimestamp?: number): Promise<void> {
+    const raw = await this.kv.get(this.velocityKey(jti));
+    let list: VelocityEvent[] = [];
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as VelocityEvent[];
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {
+        list = [];
+      }
+    }
+    const next = pruneBeforeTimestamp !== undefined ? list.filter((e) => e.timestamp >= pruneBeforeTimestamp) : list;
+    next.push({ timestamp: event.timestamp, amount: event.amount });
+    await this.kv.put(this.velocityKey(jti), JSON.stringify(next));
   }
 }
