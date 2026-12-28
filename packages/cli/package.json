@@ -15,7 +15,7 @@
     }
   },
   "dependencies": {
-    "@mandate-protocol/sdk": "0.1.0"
+    "@mandate-protocol/sdk": "0.1.20"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
