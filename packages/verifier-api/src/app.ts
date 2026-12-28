@@ -3,6 +3,7 @@ import {
   KeyRegistry,
   MANDATE_HEADERS,
   ReceiptLedger,
+  WebAuthnRpServer,
   decodeMandateHeaders,
   encodeReceiptHeader,
   generateVerifierKeyPair,
@@ -16,6 +17,7 @@ import {
   type SignedExecutionReceipt,
   type SignedMandate,
   type SignedSubMandate,
+  type WebAuthnRpServerOptions,
   type WebAuthnVerifyOptions,
 } from "@mandate-protocol/sdk";
 
@@ -27,6 +29,8 @@ export interface VerifierAppOptions {
   verifierKid?: string;
   verifierId?: string;
   webauthnOptions?: WebAuthnVerifyOptions;
+  webauthnRp?: WebAuthnRpServer;
+  webauthnRpConfig?: WebAuthnRpServerOptions;
   corsOrigin?: string;
   /** Explicitly trusted human keys: sub -> P-256 public key (base64url SPKI or PEM) */
   trustedHumanKeys?: Record<string, string>;
@@ -50,6 +54,7 @@ export interface VerifierApp {
   store: InMemoryMandateStore;
   ledger: ReceiptLedger;
   keyRegistry: KeyRegistry;
+  webauthnRp: WebAuthnRpServer;
   verifierId: string;
   getVerifierKeyPair: () => Promise<KeyPairBundle>;
 }
@@ -102,7 +107,15 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
   const store = options.store ?? new InMemoryMandateStore();
   const ledger = options.ledger ?? new ReceiptLedger();
   const keyRegistry = options.keyRegistry ?? new KeyRegistry();
-  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.2.0";
+  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.3.0";
+  const webauthnRp =
+    options.webauthnRp ??
+    new WebAuthnRpServer(
+      options.webauthnRpConfig ?? {
+        rpId: "localhost",
+        expectedOrigin: "https://localhost",
+      },
+    );
   const verifierKid = options.verifierKid ?? `${verifierId}-k1`;
   const corsOrigin = options.corsOrigin ?? "*";
 
@@ -146,7 +159,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         {
           status: "ok",
           version: "0.1",
-          sdkVersion: "0.2.0",
+          sdkVersion: "0.3.0",
           verifierId,
           verifierPublicKey: kp.publicKeyBase64Url,
           ledgerSize: ledger.size(),
@@ -469,6 +482,138 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
       );
     }
 
+    // POST /v1/webauthn/challenge
+    if (request.method === "POST" && pathname === "/v1/webauthn/challenge") {
+      let body: {
+        type?: "registration" | "authentication";
+        userId?: string;
+        userName?: string;
+        ttlSeconds?: number;
+      };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return jsonResponse({ error: "Invalid JSON body" }, 400, corsOrigin);
+      }
+
+      if (body.type === "registration") {
+        if (!body.userId || !body.userName) {
+          return jsonResponse(
+            { error: "Fields 'userId' and 'userName' are required for registration challenges" },
+            400,
+            corsOrigin,
+          );
+        }
+        const challenge = webauthnRp.createRegistrationChallenge({
+          userId: body.userId,
+          userName: body.userName,
+          ...(body.ttlSeconds !== undefined ? { ttlSeconds: body.ttlSeconds } : {}),
+        });
+        return jsonResponse(challenge, 200, corsOrigin);
+      }
+
+      if (body.type === "authentication" || body.type === undefined) {
+        const challenge = webauthnRp.createAuthenticationChallenge({
+          ...(body.userId !== undefined ? { userId: body.userId } : {}),
+          ...(body.ttlSeconds !== undefined ? { ttlSeconds: body.ttlSeconds } : {}),
+        });
+        return jsonResponse(challenge, 200, corsOrigin);
+      }
+
+      return jsonResponse({ error: "Invalid challenge type (use 'registration' or 'authentication')" }, 400, corsOrigin);
+    }
+
+    // POST /v1/webauthn/register
+    if (request.method === "POST" && pathname === "/v1/webauthn/register") {
+      let body: {
+        challengeId?: string;
+        credentialId?: string;
+        clientDataJSON?: string;
+        authenticatorData?: string;
+        publicKeySpkiBase64Url?: string;
+        transports?: string[];
+      };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return jsonResponse({ error: "Invalid JSON body" }, 400, corsOrigin);
+      }
+
+      if (
+        !body.challengeId ||
+        !body.credentialId ||
+        !body.clientDataJSON ||
+        !body.authenticatorData ||
+        !body.publicKeySpkiBase64Url
+      ) {
+        return jsonResponse(
+          {
+            error:
+              "Fields 'challengeId', 'credentialId', 'clientDataJSON', 'authenticatorData', and 'publicKeySpkiBase64Url' are required",
+          },
+          400,
+          corsOrigin,
+        );
+      }
+
+      const result = await webauthnRp.verifyRegistration({
+        challengeId: body.challengeId,
+        credentialId: body.credentialId,
+        clientDataJSON: body.clientDataJSON,
+        authenticatorData: body.authenticatorData,
+        publicKeySpkiBase64Url: body.publicKeySpkiBase64Url,
+        ...(body.transports ? { transports: body.transports } : {}),
+      });
+      return jsonResponse(result, result.valid ? 200 : 400, corsOrigin);
+    }
+
+    // POST /v1/webauthn/verify
+    if (request.method === "POST" && pathname === "/v1/webauthn/verify") {
+      let body: {
+        challengeId?: string;
+        credentialId?: string;
+        clientDataJSON?: string;
+        authenticatorData?: string;
+        signatureBase64Url?: string;
+      };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return jsonResponse({ error: "Invalid JSON body" }, 400, corsOrigin);
+      }
+
+      if (
+        !body.challengeId ||
+        !body.credentialId ||
+        !body.clientDataJSON ||
+        !body.authenticatorData ||
+        !body.signatureBase64Url
+      ) {
+        return jsonResponse(
+          {
+            error:
+              "Fields 'challengeId', 'credentialId', 'clientDataJSON', 'authenticatorData', and 'signatureBase64Url' are required",
+          },
+          400,
+          corsOrigin,
+        );
+      }
+
+      const result = await webauthnRp.verifyAssertion({
+        challengeId: body.challengeId,
+        credentialId: body.credentialId,
+        clientDataJSON: body.clientDataJSON,
+        authenticatorData: body.authenticatorData,
+        signatureBase64Url: body.signatureBase64Url,
+      });
+      const status = result.valid
+        ? 200
+        : result.errorCode === "WEBAUTHN_CLONE_DETECTED"
+          ? 403
+          : 401;
+      return jsonResponse(result, status, corsOrigin);
+    }
+
     return jsonResponse({ error: "Not Found" }, 404, corsOrigin);
   };
 
@@ -477,6 +622,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
     store,
     ledger,
     keyRegistry,
+    webauthnRp,
     verifierId,
     getVerifierKeyPair,
   };

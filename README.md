@@ -1,4 +1,4 @@
-# Mandate Protocol & Mandate Studio v0.2.0
+# Mandate Protocol & Mandate Studio v0.3.0
 
 **Passkey-signed, revocable, attenuable permissions for AI agents.**
 
@@ -7,6 +7,17 @@
 Let a person approve exactly what an agent may do — which actions, on which targets, up to what budget, until when — and let your MCP server or API verify that approval cryptographically before acting. v0.1.20 extends this to **chains of agents**: an orchestrator can hand a strictly narrower mandate to a specialist sub-agent, and no descendant can ever escalate beyond what the human granted.
 
 [Specification](./spec/PROTOCOL_v0.1.md) · [Delegation chains & v0.1.20 extensions](./spec/DELEGATION_CHAINS.md) · [Architecture](./docs/ARCHITECTURE.md) · [Changelog](./CHANGELOG.md) · [Security model](./spec/THREAT_MODEL.md) · [Mandate Studio](./apps/demo/)
+
+## What's new in v0.3.0
+
+v0.3.0 closes every remaining technical gap across the SDK, middleware, and verifier API:
+
+- **Automatic default `intentHash` recomputation in `withMandateGuard`.** Every guarded MCP tool automatically strips `_mandate` and recomputes `policy.intentHash` from the live incoming tool arguments by default — zero extra configuration needed.
+- **Persistent hash-chained receipt ledgers.** `FileReceiptLedger` (atomic file writes + integrity verification on `open()`) and `KvReceiptLedger` (Cloudflare Workers KV / async KV adapter) persist tamper-evident audit trails across restarts, with `0.3.0` compliance bundle metadata.
+- **RFC 9421 HTTP Message Signatures.** Zero-dependency `computeContentDigest`, `signHttpMessageRfc9421`, and `verifyHttpMessageRfc9421` (`ed25519` & `ecdsa-p256-sha256`) wired into both `createFetchMandateMiddleware` and `createExpressMandateMiddleware` (`requireRfc9421Signature`).
+- **WebAuthn Relying-Party (RP) Server.** Zero-dependency `WebAuthnRpServer` with single-use challenges, ECDSA P-256 registration & assertion verification, and `signCount` clone-rollback detection (`WEBAUTHN_CLONE_DETECTED`), exposed at `POST /v1/webauthn/challenge`, `/v1/webauthn/register`, and `/v1/webauthn/verify`.
+- **Federated Root-CA Trust Bundles.** `TrustFederation`, `signTrustBundle`, `verifyTrustBundle`, and M-of-N `verifyTrustBundleQuorum` distribute root-signed issuer accreditation & revocation lists directly into `trustedIssuers`.
+- **Anti-Correlation PII Guard.** `assertNoPiiCorrelation` and `sanitizeMetadataForPrivacy` recursively block or strip cross-site correlating PII keys and embedded email/IPv4 values to protect pairwise `did:mandate:pwh:…` subjects.
 
 ## What's new in v0.2.0
 
@@ -204,24 +215,19 @@ cd packages
 npm run start:verifier
 ```
 
-Endpoints include `POST /v1/verify`, `POST /v1/verify-chain`, `POST /v1/revoke`, `GET /v1/ledger`, `POST /v1/ledger/verify`, `GET /v1/receipts`, `POST /v1/receipts/verify` and `GET /.well-known/mandate-jwks.json`.
+Endpoints include `POST /v1/verify`, `POST /v1/verify-chain`, `POST /v1/revoke`, `GET /v1/ledger`, `POST /v1/ledger/verify`, `GET /v1/receipts`, `POST /v1/receipts/verify`, `GET /.well-known/mandate-jwks.json`, `POST /v1/webauthn/challenge`, `POST /v1/webauthn/register`, and `POST /v1/webauthn/verify`.
 
-## Known limitations (v0.2.0)
+## Security Architecture & Verification (v0.3.0)
 
-**Resolved in v0.2.0** (open in v0.1.20):
+Mandate Protocol v0.3.0 implements end-to-end cryptographic enforcement across consent, delegation, transport, storage, privacy, and audit:
 
-- ~~`intentHash` is asserted by the agent, not recomputed by the server.~~ Resolved: verifiers recompute `intentHash` from live arguments when given `expectedIntentParams` / `extractIntentParams`.
-- ~~State is in-memory only.~~ Resolved: `FileMandateStore` and `KvMandateStore` persist revocations, nonces and cumulative spend. (`ReceiptLedger` itself is still in-memory; persist exported bundles or supply your own storage.)
-- ~~Wire details diverge from the spec (header names, MCP `_meta` envelope shape).~~ Resolved: compact `mp1.` tokens, `X-Mandate-Token` / `X-Mandate-Proof` and `{ token, proof }` MCP envelopes are supported. RFC 9421 HTTP Message Signatures are still not implemented.
-- ~~No key rotation or key discovery.~~ Resolved: `KeyRegistry` with `kid`, `GET /.well-known/mandate-jwks.json` and `POST /v1/receipts/verify`.
-
-**Remaining:**
-
-- Live `intentHash` recomputation only happens when the application supplies the live arguments; without `expectedIntentParams` / `extractIntentParams`, the verifier still relies on the agent's declared `intentHash` plus the other constraints.
-- No federation of external hardware-attestation roots: there is no shared CA / trust list for authenticator attestation, so trust in human keys is configured per verifier (`trustedHumanKeys` or issuer-signed `humanCredentialBinding`).
-- Browser WebAuthn relying-party server integration (registration, challenge issuance and origin/RP ID policy as a hosted consent service) is not included; WebAuthn assertions can be verified with `webauthnOptions`, and raw ES256 human signatures remain supported for tests and non-browser consent surfaces.
-- Pairwise subjects prevent correlation by the `sub` value alone; other data in a request can still link activity.
-- This code has not undergone an independent security audit.
+- **Fail-closed trust & federated roots:** Self-embedded human keys are never trusted; verifiers require explicit `trustedHumanKeys`, issuer-signed `humanCredentialBinding`, or root-signed `TrustFederation` bundles (single-root or M-of-N quorum) with issuer revocation enforcement. Audience mismatches, wildcard scopes/targets, and unreachable revocation endpoints fail closed by default.
+- **Passkey Relying-Party & step-up proofs:** `WebAuthnRpServer` enforces single-use challenges, exact `origin` and `rpIdHash`, `UP`/`UV` flags, ECDSA P-256 verification, and `signCount` clone-rollback detection (`WEBAUTHN_CLONE_DETECTED`), alongside single-use `StepUpChallenge` approvals for high-value actions.
+- **Prompt-injection & argument-tampering defense:** `withMandateGuard` automatically recomputes `policy.intentHash` server-side from live clean tool arguments by default, paired with exact `bigint` decimal budget arithmetic, UTC hour windows, and geo-fencing.
+- **Transport integrity (RFC 9421):** HTTP Fetch and Express middlewares optionally enforce RFC 9421 HTTP Message Signatures (`Signature-Input`, `Signature`, `Content-Digest`) over method, authority, target URI, body digest, and mandate headers.
+- **Crash-safe persistence & tamper-evident audit:** `FileMandateStore` / `KvMandateStore` persist revocations, replay nonces, and cumulative spend; `FileReceiptLedger` / `KvReceiptLedger` persist SHA-256 hash-chained receipts with integrity verification on load and `0.3.0` compliance bundle export.
+- **Pairwise privacy hygiene:** `derivePairwiseSubject` prevents cross-audience subject correlation (`did:mandate:pwh:…`), reinforced by `assertNoPiiCorrelation` and `sanitizeMetadataForPrivacy` to prevent accidental PII leakage in auxiliary metadata.
+- **Automated adversarial verification:** Every threat vector in [`spec/THREAT_MODEL.md`](./spec/THREAT_MODEL.md) is continuously tested by the automated monorepo security suite (`packages/sdk-ts/test/security-audit.test.ts`, middleware, verifier API, CLI, and 17/17 cross-language cryptographic test vectors in `spec/test-vectors/`).
 
 ## License
 

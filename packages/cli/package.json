@@ -1,6 +1,6 @@
 {
   "name": "@mandate-protocol/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zero-dependency CLI for Mandate Protocol v0.2.0 (keygen, issue, delegate, verify, inspect, pairwise-sub)",
   "type": "module",
   "main": "./dist/cli.js",
@@ -15,7 +15,7 @@
     }
   },
   "dependencies": {
-    "@mandate-protocol/sdk": "0.2.0"
+    "@mandate-protocol/sdk": "0.3.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",

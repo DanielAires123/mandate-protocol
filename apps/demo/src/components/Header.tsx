@@ -41,7 +41,7 @@ export function Header({
           </div>
           <div>
             <div className="brand-title">
-              Mandate Studio <span className="version-pill">v0.2.0</span>
+              Mandate Studio <span className="version-pill">v0.3.0</span>
             </div>
             <div className="brand-subtitle">
               Cryptographic Human-to-Agent Delegation &amp; Red Team Lab
@@ -127,7 +127,7 @@ export function Header({
           {chainValid ? <KeyRound size={12} /> : <AlertTriangle size={12} />}
           <span>
             {humanKeyThumbprint
-              ? `v0.2.0 · WebCrypto Active · ${chainValid ? "Chain Verified" : "Chain Tampered"}`
+              ? `v0.3.0 · WebCrypto Active · ${chainValid ? "Chain Verified" : "Chain Tampered"}`
               : "Initializing WebCrypto…"}
           </span>
         </div>

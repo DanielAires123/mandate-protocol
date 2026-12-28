@@ -1,8 +1,12 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { canonicalize, sha256Base64Url } from "./canonical.js";
 import { verifyExecutionReceipt } from "./mandate.js";
+import type { KvNamespaceLike } from "./stores.js";
 import type { SignedExecutionReceipt } from "./types.js";
 
 export const GENESIS_PREV_HASH = "0".repeat(64);
+export const LEDGER_PROTOCOL_VERSION = "0.3.0";
 
 export interface ReceiptLedgerEntry {
   index: number;
@@ -34,10 +38,12 @@ export interface ComplianceBundleMetadata {
   generatedBy?: string;
   caseReference?: string;
   notes?: string;
+  /** Protocol version recorded in the exported bundle (default: "0.3.0") */
+  protocolVersion?: string;
 }
 
 export interface ComplianceBundle {
-  version: "0.1.20";
+  version: string;
   exportedAt: string;
   metadata: ComplianceBundleMetadata & { bundleId: string };
   verification: LedgerVerificationResult;
@@ -54,6 +60,13 @@ export interface ComplianceBundle {
   json: string;
   /** Self-contained human-readable Markdown audit/chargeback defense report */
   markdown: string;
+}
+
+/**
+ * Common append-only interface satisfied by ReceiptLedger, FileReceiptLedger, and KvReceiptLedger.
+ */
+export interface ReceiptLedgerLike {
+  append(receipt: SignedExecutionReceipt, appendedAt?: number): Promise<ReceiptLedgerEntry>;
 }
 
 /**
@@ -142,21 +155,33 @@ export async function verifyLedger(
         count: entries.length,
         headHash: expectedPrevHash,
         brokenAtIndex: i,
-        reason: `prevHash mismatch at index ${i} (chain link broken)`,
+        reason: `Hash chain broken at index ${i}: prevHash mismatch`,
       };
     }
-    const recomputed = await computeLedgerEntryHash(entry.index, entry.prevHash, entry.receipt);
-    if (recomputed !== entry.entryHash) {
+    const recomputedHash = await computeLedgerEntryHash(entry.index, entry.prevHash, entry.receipt);
+    if (entry.entryHash !== recomputedHash) {
       return {
         valid: false,
         count: entries.length,
         headHash: expectedPrevHash,
         brokenAtIndex: i,
-        reason: `entryHash mismatch at index ${i} (tampering detected)`,
+        reason: `Tamper detected at index ${i}: entryHash does not match canonical receipt content`,
       };
     }
     if (verifySigs) {
-      const sigOk = await verifyExecutionReceipt(entry.receipt, options.expectedVerifierPublicKey);
+      if (
+        options.expectedVerifierPublicKey &&
+        entry.receipt.verifierPublicKey !== options.expectedVerifierPublicKey
+      ) {
+        return {
+          valid: false,
+          count: entries.length,
+          headHash: expectedPrevHash,
+          brokenAtIndex: i,
+          reason: `Receipt at index ${i} was signed by an unexpected verifier key`,
+        };
+      }
+      const sigOk = await verifyExecutionReceipt(entry.receipt);
       if (!sigOk) {
         return {
           valid: false,
@@ -188,6 +213,7 @@ export async function exportComplianceBundle(
 ): Promise<ComplianceBundle> {
   const exportedAt = new Date().toISOString();
   const bundleId = metadata.bundleId ?? globalThis.crypto.randomUUID();
+  const protocolVersion = metadata.protocolVersion ?? LEDGER_PROTOCOL_VERSION;
   const verification = await verifyLedger(entries, verifyOptions);
   const merkleRoot = await computeMerkleRoot(entries.map((e) => e.entryHash));
   const chainHeadHash = entries.length > 0 ? entries[entries.length - 1]!.entryHash : GENESIS_PREV_HASH;
@@ -210,11 +236,11 @@ export async function exportComplianceBundle(
     }
   }
 
-  const fullMeta = { ...metadata, bundleId };
+  const fullMeta = { ...metadata, bundleId, protocolVersion };
   const summary = { allowed, denied, totalAmountByCurrency };
 
   const jsonPayload = {
-    version: "0.1.20" as const,
+    version: protocolVersion,
     exportedAt,
     metadata: fullMeta,
     verification,
@@ -237,7 +263,7 @@ export async function exportComplianceBundle(
     `# Mandate Protocol — Compliance & Audit Defense Bundle`,
     ``,
     `- **Bundle ID:** \`${bundleId}\``,
-    `- **Protocol Version:** \`0.1.20\``,
+    `- **Protocol Version:** \`${protocolVersion}\``,
     `- **Exported At (UTC):** ${exportedAt}`,
     `- **Organization:** ${metadata.organization}`,
     `- **Purpose:** ${metadata.purpose}`,
@@ -278,8 +304,8 @@ export async function exportComplianceBundle(
 /**
  * Append-only tamper-evident hash-chained execution receipt ledger.
  */
-export class ReceiptLedger {
-  private readonly entries: ReceiptLedgerEntry[] = [];
+export class ReceiptLedger implements ReceiptLedgerLike {
+  protected readonly entries: ReceiptLedgerEntry[] = [];
 
   constructor(initialEntries?: ReceiptLedgerEntry[]) {
     if (initialEntries && initialEntries.length > 0) {
@@ -330,5 +356,192 @@ export class ReceiptLedger {
     verifyOptions?: VerifyLedgerOptions,
   ): Promise<ComplianceBundle> {
     return exportComplianceBundle(this.getEntries(), metadata, verifyOptions);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Persistent Hash-Chained Receipt Ledgers (v0.3.0)
+// ---------------------------------------------------------------------------
+
+interface PersistedLedgerFile {
+  version: 1;
+  protocolVersion: string;
+  entries: ReceiptLedgerEntry[];
+}
+
+/**
+ * Zero-dependency Node persistent hash-chained execution receipt ledger.
+ * Backed by atomic temp-file + fs.renameSync JSON storage so hash-chained receipts
+ * survive crashes and restarts. Use `FileReceiptLedger.open()` to verify integrity on load.
+ */
+export class FileReceiptLedger extends ReceiptLedger {
+  private readonly filePath: string;
+
+  constructor(filePath: string) {
+    if (!filePath || typeof filePath !== "string") {
+      throw new Error("FileReceiptLedger requires a valid filePath");
+    }
+    super(FileReceiptLedger.readEntriesFromDisk(filePath));
+    this.filePath = filePath;
+  }
+
+  /**
+   * Opens a FileReceiptLedger and immediately verifies its hash-chain integrity on load.
+   * Throws if any persisted entry was tampered with or truncated.
+   */
+  static async open(
+    filePath: string,
+    verifyOptions?: VerifyLedgerOptions,
+  ): Promise<FileReceiptLedger> {
+    const ledger = new FileReceiptLedger(filePath);
+    const check = await ledger.verify(verifyOptions);
+    if (!check.valid) {
+      throw new Error(
+        `FileReceiptLedger integrity check failed on load at index ${check.brokenAtIndex}: ${check.reason}`,
+      );
+    }
+    return ledger;
+  }
+
+  private static readEntriesFromDisk(filePath: string): ReceiptLedgerEntry[] {
+    if (!existsSync(filePath)) {
+      return [];
+    }
+    const raw = readFileSync(filePath, "utf8").trim();
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw) as Partial<PersistedLedgerFile> | ReceiptLedgerEntry[];
+    if (Array.isArray(parsed)) {
+      return parsed;
+    }
+    if (parsed && Array.isArray(parsed.entries)) {
+      return parsed.entries;
+    }
+    throw new Error(`FileReceiptLedger: invalid ledger format in ${filePath}`);
+  }
+
+  private persist(): void {
+    const dir = dirname(this.filePath);
+    if (dir && !existsSync(dir)) {
+      mkdirSync(dir, { recursive: true });
+    }
+    const payload: PersistedLedgerFile = {
+      version: 1,
+      protocolVersion: LEDGER_PROTOCOL_VERSION,
+      entries: this.entries,
+    };
+    const suffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 10)}`;
+    const tmpPath = `${this.filePath}.${suffix}.tmp`;
+    writeFileSync(tmpPath, JSON.stringify(payload, null, 2) + "\n", "utf8");
+    renameSync(tmpPath, this.filePath);
+  }
+
+  /** Reloads persisted entries from disk. */
+  reload(): void {
+    const loaded = FileReceiptLedger.readEntriesFromDisk(this.filePath);
+    this.entries.length = 0;
+    for (const e of loaded) {
+      this.entries.push(structuredClone(e));
+    }
+  }
+
+  override async append(
+    receipt: SignedExecutionReceipt,
+    appendedAt: number = Math.floor(Date.now() / 1000),
+  ): Promise<ReceiptLedgerEntry> {
+    const entry = await super.append(receipt, appendedAt);
+    this.persist();
+    return entry;
+  }
+}
+
+export interface KvReceiptLedgerOptions {
+  /** Key prefix inside the KV namespace (default: "mandate:ledger:") */
+  prefix?: string;
+  /** Optional explicit key name (default: `${prefix}entries`) */
+  key?: string;
+}
+
+/**
+ * Zero-dependency Cloudflare Workers KV / generic async KV persistent hash-chained receipt ledger.
+ */
+export class KvReceiptLedger implements ReceiptLedgerLike {
+  private readonly kv: KvNamespaceLike;
+  private readonly storageKey: string;
+
+  constructor(kv: KvNamespaceLike, options?: KvReceiptLedgerOptions) {
+    if (!kv || typeof kv.get !== "function" || typeof kv.put !== "function") {
+      throw new Error("KvReceiptLedger requires a KvNamespaceLike object with get() and put()");
+    }
+    const prefix = options?.prefix ?? "mandate:ledger:";
+    this.kv = kv;
+    this.storageKey = options?.key ?? `${prefix}entries`;
+  }
+
+  private async loadEntries(): Promise<ReceiptLedgerEntry[]> {
+    const raw = await this.kv.get(this.storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Partial<PersistedLedgerFile> | ReceiptLedgerEntry[];
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && Array.isArray(parsed.entries)) return parsed.entries;
+    throw new Error("KvReceiptLedger: malformed ledger payload in KV");
+  }
+
+  private async saveEntries(entries: ReceiptLedgerEntry[]): Promise<void> {
+    const payload: PersistedLedgerFile = {
+      version: 1,
+      protocolVersion: LEDGER_PROTOCOL_VERSION,
+      entries,
+    };
+    await this.kv.put(this.storageKey, JSON.stringify(payload));
+  }
+
+  async append(
+    receipt: SignedExecutionReceipt,
+    appendedAt: number = Math.floor(Date.now() / 1000),
+  ): Promise<ReceiptLedgerEntry> {
+    const entries = await this.loadEntries();
+    const index = entries.length;
+    const prevHash = index === 0 ? GENESIS_PREV_HASH : entries[index - 1]!.entryHash;
+    const entryHash = await computeLedgerEntryHash(index, prevHash, receipt);
+    const entry: ReceiptLedgerEntry = {
+      index,
+      prevHash,
+      entryHash,
+      appendedAt,
+      receipt: structuredClone(receipt),
+    };
+    entries.push(entry);
+    await this.saveEntries(entries);
+    return structuredClone(entry);
+  }
+
+  async getEntries(): Promise<ReceiptLedgerEntry[]> {
+    const entries = await this.loadEntries();
+    return entries.map((e) => structuredClone(e));
+  }
+
+  async getHeadHash(): Promise<string> {
+    const entries = await this.loadEntries();
+    return entries.length === 0 ? GENESIS_PREV_HASH : entries[entries.length - 1]!.entryHash;
+  }
+
+  async size(): Promise<number> {
+    const entries = await this.loadEntries();
+    return entries.length;
+  }
+
+  async verify(options?: VerifyLedgerOptions): Promise<LedgerVerificationResult> {
+    const entries = await this.loadEntries();
+    return verifyLedger(entries, options);
+  }
+
+  async exportComplianceBundle(
+    metadata: ComplianceBundleMetadata,
+    verifyOptions?: VerifyLedgerOptions,
+  ): Promise<ComplianceBundle> {
+    const entries = await this.loadEntries();
+    return exportComplianceBundle(entries, metadata, verifyOptions);
   }
 }

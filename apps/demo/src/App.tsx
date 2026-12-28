@@ -493,7 +493,7 @@ export function App() {
             <div className="hero-strip">
               <div>
                 <div className="hero-eyebrow">
-                  Mandate Protocol v0.2.0 · Real Browser WebCrypto ECDSA P-256 &amp; WebAuthn
+                  Mandate Protocol v0.3.0 · Real Browser WebCrypto ECDSA P-256 &amp; WebAuthn
                 </div>
                 <h1>Cryptographic Human-to-Agent Delegation Studio</h1>
                 <p>

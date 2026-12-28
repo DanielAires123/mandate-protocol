@@ -1,6 +1,6 @@
 # Mandate Protocol v0.1 — Specification
 
-**Status:** Draft, implementation target for the v0.1 MVP. Not an IETF/W3C standard.
+**Status:** Draft wire format `"0.1"`, implemented in reference SDK & Studio **v0.3.0**. Not an IETF/W3C standard.
 **Date:** 2026-12-28
 **Language:** The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY and OPTIONAL are to be interpreted as in RFC 2119 and RFC 8174.
 

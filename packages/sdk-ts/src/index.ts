@@ -12,3 +12,6 @@ export * from "./stores.js";
 export * from "./keys.js";
 export * from "./stepup.js";
 export * from "./describe.js";
+export * from "./rfc9421.js";
+export * from "./webauthn-rp.js";
+export * from "./federation.js";

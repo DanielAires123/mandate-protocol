@@ -37,7 +37,7 @@ test("VERIFIER API v0.2.0: /.well-known/mandate-jwks.json and /v1/receipts/verif
   const healthRes = await app.fetch(new Request("https://verifier.example/health"));
   assert.equal(healthRes.status, 200);
   const health = (await healthRes.json()) as { sdkVersion: string };
-  assert.equal(health.sdkVersion, "0.2.0");
+  assert.equal(health.sdkVersion, "0.3.0");
 
   // Issue a receipt via /v1/verify
   const mandate = await signMandate(

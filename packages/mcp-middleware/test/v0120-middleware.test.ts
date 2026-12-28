@@ -37,7 +37,7 @@ test("MCP guard v0.1.20: verifies 2-hop sub-delegation chain, enforces policy fi
   const intentHash = await computeIntentHash({
     action: "payments:create",
     target: "mcp://billing/charge",
-    params: { merchant: "acme", amount: 15 },
+    params: { amount: 15, currency: "EUR" },
   });
 
   const root = await signMandate(

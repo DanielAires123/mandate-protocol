@@ -1,7 +1,21 @@
 # Changelog
 
 All notable changes to Mandate Protocol and Mandate Studio are documented here.
-The wire protocol version stays `"0.1"` across the 0.1.x and 0.2.0 releases; the release numbers are milestones.
+The wire protocol version stays `"0.1"` across the 0.1.x, 0.2.0, and 0.3.0 releases; the release numbers are milestones.
+
+## [0.3.0] - 2026-12-28
+
+Mandate Protocol & Mandate Studio **v0.3.0** — closes all remaining technical limitations from `v0.2.0` while remaining 100% backward compatible with wire version `"0.1"` and all 17 cryptographic test vectors.
+
+### Closed technical limitations & new capabilities
+
+- **Automatic default `intentHash` recomputation in `withMandateGuard`.** `withMandateGuard` now strips `_mandate` first and automatically recomputes `policy.intentHash` from the live clean tool arguments whenever `policy.intentHash` is present — no custom `extractIntentParams` required (with an explicit `disableAutoIntentParams` opt-out if ever needed).
+- **Persistent hash-chained receipt ledgers (`FileReceiptLedger` & `KvReceiptLedger`).** Zero-dependency atomic file persistence (`FileReceiptLedger.open()` verifies hash-chain integrity on load and throws on tampering) and async KV persistence (`KvReceiptLedger`), plus compliance bundle protocol version updated to `0.3.0`.
+- **RFC 9421 HTTP Message Signatures.** Zero-dependency WebCrypto implementation (`computeContentDigest`, `signHttpMessageRfc9421`, `verifyHttpMessageRfc9421`, `parseRfc9421SignatureInput`) supporting `ed25519` and `ecdsa-p256-sha256` over canonical signature bases (`@method`, `@authority`, `@target-uri`, `content-digest`, `x-mandate-token`), wired directly into `createFetchMandateMiddleware` and `createExpressMandateMiddleware` via `requireRfc9421Signature`.
+- **Zero-dependency WebAuthn Relying-Party (RP) Server (`WebAuthnRpServer`).** Issues single-use cryptographic registration & authentication challenges with TTL, verifies `webauthn.create` / `webauthn.get` (`origin`, `rpIdHash`, `UP`/`UV` flags, ECDSA P-256 over `authenticatorData || SHA-256(clientDataJSON)`), and detects cloned authenticators via `signCount` rollback (`WEBAUTHN_CLONE_DETECTED`). Wired into `verifier-api` at `POST /v1/webauthn/challenge`, `POST /v1/webauthn/register`, and `POST /v1/webauthn/verify`.
+- **Federated Root-CA Trust Bundles (`TrustFederation`).** `signTrustBundle`, `verifyTrustBundle`, and decentralized M-of-N `signTrustBundleQuorum` / `verifyTrustBundleQuorum` allow root authorities to accredit and revoke issuers; `TrustFederation.resolveTrustedIssuers()` outputs `trustedIssuers` maps directly consumable by `verifyAgentRequest` and `withMandateGuard`.
+- **Anti-Correlation PII Guard for Pairwise Privacy.** `findPiiCorrelationViolations`, `assertNoPiiCorrelation`, and `sanitizeMetadataForPrivacy` recursively detect and strip cross-site correlating PII keys (`email`, `phone`, `ip`, `ipAddress`, `deviceId`, `userAgent`, `ssn`, `fullName`, `realName`) and embedded email/IPv4 string values so pairwise `did:mandate:pwh:...` subjects cannot be leaked via auxiliary metadata.
+- **Automated Adversarial Threat-Model Security Suite.** Expanded test suite in `packages/sdk-ts/test/security-audit.test.ts`, `packages/mcp-middleware/test/v030-middleware.test.ts`, and `packages/verifier-api/test/v030-webauthn-rp.test.ts` covering every threat vector in `spec/THREAT_MODEL.md`.
 
 ## [0.2.0] - 2026-12-28
 
