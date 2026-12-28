@@ -12,10 +12,13 @@ export type ReasonCode =
   | "MANDATE_REVOKED"
   | "MANDATE_EXPIRED"
   | "SCOPE_DENIED"
-  | "AMOUNT_EXCEEDED";
+  | "AMOUNT_EXCEEDED"
+  | "ATTENUATION_VIOLATION"
+  | "TARGET_DENIED"
+  | "INTENT_HASH_MISMATCH";
 
 export interface MandatePayload {
-  version: "0.1";
+  version: "0.1" | "0.1.20";
   mandate_id: string;
   issuer_auth_method: AuthMethod;
   issuer_key_thumbprint: string;
@@ -49,6 +52,48 @@ export interface SignedMandate {
   };
 }
 
+/** Public-only shareable mandate snapshot (NEVER contains private keys or runtime state) */
+export interface PublicMandateSnapshot {
+  version: "0.1.20";
+  kind: "mandate_snapshot";
+  payload: MandatePayload;
+  human_signature: string;
+  webauthn_assertion?: SignedMandate["webauthn_assertion"];
+  shared_at: string;
+}
+
+export interface SubMandatePayload {
+  version: "0.1.20";
+  mandate_id: string;
+  parent_mandate_id: string;
+  depth: number;
+  max_depth: number;
+  delegator_agent_name: string;
+  delegator_key_thumbprint: string;
+  delegator_public_jwk: JsonWebKey;
+  sub_agent_name: string;
+  sub_agent_key_thumbprint: string;
+  sub_agent_public_jwk: JsonWebKey;
+  scopes: string[];
+  max_spend_cents: number;
+  currency: "EUR";
+  audience: string;
+  pairwise_sub: string;
+  issued_at: string;
+  expires_at: string;
+  nonce: string;
+}
+
+export interface SignedSubMandate {
+  payload: SubMandatePayload;
+  parent_agent_signature: string;
+  runtime: {
+    subAgentPrivateKey: CryptoKey;
+    spent_cents: number;
+    revoked_at: string | null;
+  };
+}
+
 export interface ActionRequestPayload {
   request_id: string;
   mandate_id: string;
@@ -59,6 +104,7 @@ export interface ActionRequestPayload {
   description: string;
   timestamp: string;
   nonce: string;
+  intent_hash?: string;
 }
 
 export interface SignedActionRequest {
@@ -73,7 +119,11 @@ export interface SignedActionRequest {
 export interface VerificationStep {
   id:
     | "HUMAN_MANDATE_SIGNATURE"
+    | "DELEGATION_CHAIN_SIGNATURE"
+    | "ATTENUATION_INVARIANT_CHECK"
     | "AGENT_REQUEST_SIGNATURE"
+    | "INTENT_HASH_CHECK"
+    | "TARGET_POLICY_CHECK"
     | "NONCE_REPLAY_CHECK"
     | "REVOCATION_CHECK"
     | "TTL_EXPIRY_CHECK"
@@ -86,11 +136,12 @@ export interface VerificationStep {
 }
 
 export interface ExecutionReceiptPayload {
-  version: "0.1";
+  version: "0.1" | "0.1.20";
   receipt_id: string;
   decision: "ALLOWED" | "BLOCKED";
   reason_code: ReasonCode;
   mandate_id: string;
+  parent_mandate_id?: string;
   request_id: string;
   agent_name: string;
   action_scope: string;
@@ -98,6 +149,7 @@ export interface ExecutionReceiptPayload {
   currency: "EUR";
   remaining_budget_cents: number;
   request_nonce: string;
+  pairwise_sub?: string;
   verified_at: string;
   total_duration_ms: number;
   checks: VerificationStep[];
@@ -106,6 +158,7 @@ export interface ExecutionReceiptPayload {
 export interface SignedExecutionReceipt {
   payload: ExecutionReceiptPayload;
   verifier_key_thumbprint: string;
+  verifier_public_jwk?: JsonWebKey;
   verifier_signature: string;
   receipt_signature_valid?: boolean;
 }
@@ -123,4 +176,34 @@ export interface AuditLogEntry {
   receipt: SignedExecutionReceipt;
   simulated_tamper?: boolean;
   simulated_replay?: boolean;
+}
+
+export type LedgerSource = "sandbox" | "delegation-dag" | "red-team-lab";
+
+export interface HashChainLedgerEntry {
+  index: number;
+  prevHash: string;
+  entryHash: string;
+  source: LedgerSource;
+  timestamp: string;
+  receipt: SignedExecutionReceipt;
+}
+
+export interface ChainVerificationResult {
+  valid: boolean;
+  checkedCount: number;
+  brokenIndex: number | null;
+  reason: string;
+  expectedHash?: string;
+  actualHash?: string;
+}
+
+export interface LiveWirePacket {
+  id: string;
+  capturedAt: string;
+  source: LedgerSource;
+  decision: "ALLOWED" | "BLOCKED";
+  reasonCode: ReasonCode;
+  mcpJsonRpc: Record<string, unknown>;
+  httpHeaders: Record<string, string>;
 }

@@ -621,6 +621,7 @@ export async function verifyAgentAction(
     receipt: {
       payload: receiptPayload,
       verifier_key_thumbprint: ctx.verifierKey.thumbprint,
+      verifier_public_jwk: ctx.verifierKey.publicJwk,
       verifier_signature: verifierSignature,
       receipt_signature_valid: receiptSignatureValid,
     },
