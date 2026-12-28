@@ -107,7 +107,7 @@ function assertNoWildcards(values: string[], field: string): void {
   }
 }
 
-function hasWildcardOrInvalid(values: unknown): boolean {
+export function hasWildcardOrInvalid(values: unknown): boolean {
   if (!Array.isArray(values) || values.length === 0) return true;
   return values.some((v) => typeof v !== "string" || v.length === 0 || v.includes("*"));
 }
@@ -166,7 +166,7 @@ export function attachCredentialBinding(
   return { ...mandate, humanCredentialBinding: binding };
 }
 
-type TrustResolution =
+export type TrustResolution =
   | { ok: true; key: string; via: "trustedHumanKeys" | "issuerBinding" }
   | { ok: false; reason: string };
 
@@ -174,7 +174,7 @@ type TrustResolution =
  * Resolve the human public key that the verifier is willing to trust for this mandate.
  * The self-embedded payload.humanPublicKey is NEVER trusted on its own.
  */
-async function resolveTrustedHumanKey(
+export async function resolveTrustedHumanKey(
   mandate: SignedMandate,
   options: VerifyAgentRequestOptions,
   now: number,
