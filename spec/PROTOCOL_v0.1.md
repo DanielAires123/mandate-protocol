@@ -547,3 +547,14 @@ The `issuer` value MUST equal the URL prefix used to build the well-known URL. J
 - MCP specification 2025-11-25, `_meta` — https://modelcontextprotocol.io/specification/2025-11-25/basic
 - AP2 v0.2 specification — https://github.com/google-agentic-commerce/AP2/blob/main/docs/ap2/specification.md
 - Google donates AP2 to FIDO Alliance (2026-04-28) — https://blog.google/products-and-platforms/platforms/google-pay/agent-payments-protocol-fido-alliance/
+
+---
+
+## 13. v0.1.20 Extensions & Changelog
+
+Mandate Protocol **v0.1.20** adds four backward-compatible extensions while keeping the wire `version` string at `"0.1"` (all existing v0.1.0 mandates and 17/17 test vectors remain valid):
+
+1. **Cryptographic Sub-Delegation Chains (`SignedSubMandate`):** Bounded multi-hop delegation (Human → Agent A → Specialist Agent B → …) with strict mathematical attenuation of scopes, targets, budget, calls, time window, and policy, plus cascading ancestor revocation (`PARENT_MANDATE_REVOKED`) and cross-chain cumulative spend enforcement. See `spec/DELEGATION_CHAINS.md`.
+2. **Privacy-Preserving Pairwise Proof-of-Humanity (`did:mandate:pwh:…`):** Deterministic, domain-separated SHA-256 per-audience pseudonymous `sub` derivation so merchants cannot correlate humans across sites.
+3. **Prompt-Injection Policy Firewall & Exact Decimal Amounts:** Optional `policy` claims (`intentHash`, `allowedUtcHours`, `stepUpThreshold` + fresh human ES256 `stepUpProof`, `allowedCountries`) and exact integer minor-unit decimal string amounts (`amountDecimal` / `maxAmountDecimal`).
+4. **Tamper-Evident Hash-Chained Receipt Ledger & CLI:** Append-only `ReceiptLedger` with Merkle-root compliance/chargeback bundle export, Verifier API `/v1/verify-chain` and `/v1/ledger/verify` endpoints, HTTP `X-Mandate-Chain` header, and the zero-dependency `@mandate-protocol/cli` (`mandate`) binary.
