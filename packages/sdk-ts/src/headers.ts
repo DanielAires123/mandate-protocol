@@ -1,126 +1,178 @@
-import { bytesToUtf8, fromBase64Url, toBase64Url, utf8ToBytes } from "./canonical.js";
-import type { SignedAgentRequest, SignedExecutionReceipt, SignedMandate } from "./types.js";
+import type {
+  SignedAgentRequest,
+  SignedExecutionReceipt,
+  SignedMandate,
+  SignedSubMandate,
+} from "./types.js";
 
 export const MANDATE_HEADERS = {
   MANDATE: "x-mandate",
-  AGENT_REQUEST: "x-mandate-request",
+  REQUEST: "x-mandate-request",
+  SUB_MANDATES: "x-mandate-chain",
   RECEIPT: "x-mandate-receipt",
 } as const;
 
-export type HeaderBag =
-  | Headers
-  | Record<string, string | string[] | undefined>;
+/** Canonical MCP `_meta` key per PROTOCOL_v0.1.md §8.2 */
+export const MCP_MANDATE_META_KEY = "protocol.mandate/authorization" as const;
+/** Legacy MCP `_meta` key accepted on read during transition */
+export const MCP_MANDATE_META_LEGACY_KEY = "mandate" as const;
 
-function encodeJsonHeader(value: unknown): string {
-  return toBase64Url(utf8ToBytes(JSON.stringify(value)));
+function utf8ToBase64Url(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
-function decodeJsonHeader<T>(encoded: string): T {
-  const json = bytesToUtf8(fromBase64Url(encoded));
-  return JSON.parse(json) as T;
+function base64UrlToUtf8(b64url: string): string {
+  const padded = b64url.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(b64url.length / 4) * 4, "=");
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
 }
 
-function readHeader(headers: HeaderBag, name: string): string | undefined {
-  const lower = name.toLowerCase();
-  if (typeof (headers as Headers).get === "function") {
-    const val = (headers as Headers).get(lower);
-    return val ?? undefined;
+export function encodeHeaderObject(obj: unknown): string {
+  return utf8ToBase64Url(JSON.stringify(obj));
+}
+
+export function decodeHeaderObject<T>(headerValue: string): T | null {
+  try {
+    return JSON.parse(base64UrlToUtf8(headerValue.trim())) as T;
+  } catch {
+    return null;
   }
-  const rec = headers as Record<string, string | string[] | undefined>;
-  for (const [k, v] of Object.entries(rec)) {
-    if (k.toLowerCase() === lower) {
-      return Array.isArray(v) ? v[0] : v;
-    }
-  }
-  return undefined;
 }
 
 export function encodeMandateHeaders(
   mandate: SignedMandate,
   agentRequest: SignedAgentRequest,
+  subMandates?: SignedSubMandate[],
 ): Record<string, string> {
   return {
-    [MANDATE_HEADERS.MANDATE]: encodeJsonHeader(mandate),
-    [MANDATE_HEADERS.AGENT_REQUEST]: encodeJsonHeader(agentRequest),
+    "X-Mandate": encodeHeaderObject(mandate),
+    "X-Mandate-Request": encodeHeaderObject(agentRequest),
+    ...(subMandates && subMandates.length > 0
+      ? { "X-Mandate-Chain": encodeHeaderObject(subMandates) }
+      : {}),
   };
+}
+
+export function encodeReceiptHeader(receipt: SignedExecutionReceipt): string {
+  return encodeHeaderObject(receipt);
+}
+
+export function decodeReceiptHeader(value: string): SignedExecutionReceipt | null {
+  return decodeHeaderObject<SignedExecutionReceipt>(value);
+}
+
+export type HeaderBag =
+  | Headers
+  | Record<string, string | string[] | undefined>;
+
+function readHeader(headers: HeaderBag, name: string): string | null {
+  if (typeof Headers !== "undefined" && headers instanceof Headers) {
+    return headers.get(name);
+  }
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === lower) {
+      if (Array.isArray(v)) return v[0] ?? null;
+      return v ?? null;
+    }
+  }
+  return null;
+}
+
+export interface DecodedMandateHeaders {
+  mandate: SignedMandate;
+  agentRequest: SignedAgentRequest;
+  subMandates?: SignedSubMandate[];
 }
 
 export function decodeMandateHeaders(
   headers: HeaderBag,
-): { mandate: SignedMandate; agentRequest: SignedAgentRequest } | null {
+): DecodedMandateHeaders | null {
   const rawMandate = readHeader(headers, MANDATE_HEADERS.MANDATE);
-  const rawReq = readHeader(headers, MANDATE_HEADERS.AGENT_REQUEST);
-  if (!rawMandate || !rawReq) return null;
-  try {
-    return {
-      mandate: decodeJsonHeader<SignedMandate>(rawMandate),
-      agentRequest: decodeJsonHeader<SignedAgentRequest>(rawReq),
-    };
-  } catch {
-    return null;
-  }
-}
+  const rawRequest = readHeader(headers, MANDATE_HEADERS.REQUEST);
+  if (!rawMandate || !rawRequest) return null;
 
-export function encodeReceiptHeader(receipt: SignedExecutionReceipt): string {
-  return encodeJsonHeader(receipt);
-}
+  const mandate = decodeHeaderObject<SignedMandate>(rawMandate);
+  const agentRequest = decodeHeaderObject<SignedAgentRequest>(rawRequest);
+  if (!mandate || !agentRequest) return null;
 
-export function decodeReceiptHeader(encoded: string): SignedExecutionReceipt | null {
-  try {
-    return decodeJsonHeader<SignedExecutionReceipt>(encoded);
-  } catch {
-    return null;
+  const rawChain = readHeader(headers, MANDATE_HEADERS.SUB_MANDATES);
+  let subMandates: SignedSubMandate[] | undefined;
+  if (rawChain) {
+    const parsed = decodeHeaderObject<SignedSubMandate[]>(rawChain);
+    if (!Array.isArray(parsed)) return null;
+    subMandates = parsed;
   }
+
+  return {
+    mandate,
+    agentRequest,
+    ...(subMandates !== undefined ? { subMandates } : {}),
+  };
 }
 
 export interface McpMandateEnvelope {
   mandate: SignedMandate;
   agentRequest: SignedAgentRequest;
+  subMandates?: SignedSubMandate[];
 }
 
-/**
- * Canonical MCP `_meta` key for Mandate Protocol v0.1 (PROTOCOL_v0.1.md §8.2).
- * MCP requires prefixed keys in reverse-DNS form (`prefix/` + name).
- */
-export const MCP_MANDATE_META_KEY = "protocol.mandate/authorization" as const;
-
-/** Legacy pre-release key, accepted on read only for backward compatibility. Never emitted. */
-export const MCP_MANDATE_META_LEGACY_KEY = "mandate" as const;
-
 export type McpMandateMeta = {
-  _meta: { [MCP_MANDATE_META_KEY]: McpMandateEnvelope };
+  _meta: {
+    [MCP_MANDATE_META_KEY]: McpMandateEnvelope;
+  };
 };
 
 function asEnvelope(value: unknown): McpMandateEnvelope | null {
   if (!value || typeof value !== "object") return null;
-  const v = value as Partial<McpMandateEnvelope>;
-  if (v.mandate && v.agentRequest && typeof v.mandate === "object" && typeof v.agentRequest === "object") {
-    return { mandate: v.mandate, agentRequest: v.agentRequest };
+  const v = value as {
+    mandate?: SignedMandate;
+    agentRequest?: SignedAgentRequest;
+    subMandates?: SignedSubMandate[];
+  };
+  if (v.mandate && v.agentRequest) {
+    if (v.subMandates !== undefined && !Array.isArray(v.subMandates)) return null;
+    return {
+      mandate: v.mandate,
+      agentRequest: v.agentRequest,
+      ...(v.subMandates !== undefined ? { subMandates: v.subMandates } : {}),
+    };
   }
   return null;
 }
 
 /**
- * Wraps mandate + signed agent request into the canonical MCP
+ * Wraps mandate + signed agent request (+ optional subMandates chain) into the canonical MCP
  * `_meta["protocol.mandate/authorization"]` structure (PROTOCOL_v0.1.md §8.2).
  */
 export function encodeMcpMandateMeta(
   mandate: SignedMandate,
   agentRequest: SignedAgentRequest,
+  subMandates?: SignedSubMandate[],
 ): McpMandateMeta {
   return {
     _meta: {
-      [MCP_MANDATE_META_KEY]: { mandate, agentRequest },
+      [MCP_MANDATE_META_KEY]: {
+        mandate,
+        agentRequest,
+        ...(subMandates && subMandates.length > 0 ? { subMandates } : {}),
+      },
     },
   };
 }
 
 /**
- * Extracts mandate + signed agent request from MCP extra/`_meta` or tool args (`_mandate`).
- *
- * Reads `_meta["protocol.mandate/authorization"]` first, then falls back to the legacy
- * `_meta.mandate` key. If both keys are present and carry different envelopes, the request
- * is rejected (returns null), matching the transition rule in PROTOCOL_v0.1.md §8.2.
+ * Extracts mandate + signed agent request (+ optional subMandates) from MCP extra/`_meta`
+ * or tool args (`_mandate`).
  */
 export function decodeMcpMandateMeta(
   source: unknown,
@@ -128,7 +180,6 @@ export function decodeMcpMandateMeta(
   if (!source || typeof source !== "object") return null;
   const obj = source as Record<string, unknown>;
 
-  // 1. Check extra._meta (canonical key, then legacy fallback)
   const meta = obj["_meta"];
   if (meta && typeof meta === "object") {
     const m = meta as Record<string, unknown>;
@@ -146,10 +197,8 @@ export function decodeMcpMandateMeta(
     }
   }
 
-  // 2. Check direct { mandate, agentRequest }
   const direct = asEnvelope(obj);
   if (direct) return direct;
 
-  // 3. Check args._mandate
   return asEnvelope(obj["_mandate"]);
 }

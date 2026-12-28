@@ -7,17 +7,26 @@ import {
   verifyEd25519,
   verifyWebAuthnAssertion,
 } from "./crypto.js";
+import { verifyDelegationChain } from "./delegation.js";
+import {
+  minorUnitsToNumber,
+  parseDecimalToMinorUnits,
+  resolveExactAmount,
+  verifyPolicyFirewall,
+} from "./policy.js";
 import type {
   AgentRequestPayload,
   ExecutionReceiptPayload,
   HumanCredentialBinding,
   KeyPairBundle,
   MandateErrorCode,
-  MandateUsage,
   MandatePayload,
+  MandatePolicy,
+  MandateUsage,
   SignedAgentRequest,
   SignedExecutionReceipt,
   SignedMandate,
+  StepUpProof,
   VerifyAgentRequestOptions,
   VerifyAgentRequestResult,
   WebAuthnAssertionProof,
@@ -34,15 +43,23 @@ export interface CreateMandateInput {
   agentPublicKey: string;
   scopes: string[];
   maxAmount?: number;
+  /** Optional exact decimal string monetary cap (e.g. "19.99") */
+  maxAmountDecimal?: string;
   currency?: string;
   allowedTargets: string[];
   maxCalls?: number;
+  /** Optional not-before Unix seconds (defaults to iat when omitted) */
+  nbf?: number;
   /** Issued-at Unix seconds (defaults to now) */
   iat?: number;
   /** Explicit expiry Unix seconds (takes precedence over ttlSeconds) */
   exp?: number;
   /** Lifetime in seconds if exp is omitted (defaults to 3600 = 1 hour) */
   ttlSeconds?: number;
+  /** Optional maximum allowed sub-delegation depth (0 forbids sub-delegation) */
+  maxDelegationDepth?: number;
+  /** Optional prompt-injection policy firewall constraints */
+  policy?: MandatePolicy;
   revocationUrl?: string;
   metadata?: Record<string, string | number | boolean>;
 }
@@ -75,6 +92,16 @@ export function createMandate(input: CreateMandateInput): MandatePayload {
   if (input.maxAmount !== undefined && (typeof input.maxAmount !== "number" || input.maxAmount < 0)) {
     throw new Error("maxAmount must be a non-negative number");
   }
+  const amtCheck = resolveExactAmount(input.maxAmount, input.maxAmountDecimal);
+  if (!amtCheck.valid) {
+    throw new Error("createMandate: " + (amtCheck.reason ?? "invalid maxAmount/maxAmountDecimal"));
+  }
+  if (
+    input.maxDelegationDepth !== undefined &&
+    (!Number.isInteger(input.maxDelegationDepth) || input.maxDelegationDepth < 0)
+  ) {
+    throw new Error("createMandate: maxDelegationDepth must be a non-negative integer");
+  }
 
   return {
     version: "0.1",
@@ -86,11 +113,15 @@ export function createMandate(input: CreateMandateInput): MandatePayload {
     agentPublicKey: input.agentPublicKey,
     scopes: [...input.scopes],
     ...(input.maxAmount !== undefined ? { maxAmount: input.maxAmount } : {}),
+    ...(input.maxAmountDecimal !== undefined ? { maxAmountDecimal: input.maxAmountDecimal } : {}),
     ...(input.currency !== undefined ? { currency: input.currency.toUpperCase() } : {}),
     allowedTargets: [...input.allowedTargets],
     ...(input.maxCalls !== undefined ? { maxCalls: input.maxCalls } : {}),
+    ...(input.nbf !== undefined ? { nbf: input.nbf } : {}),
     iat,
     exp,
+    ...(input.maxDelegationDepth !== undefined ? { maxDelegationDepth: input.maxDelegationDepth } : {}),
+    ...(input.policy !== undefined ? { policy: { ...input.policy } } : {}),
     ...(input.revocationUrl !== undefined ? { revocationUrl: input.revocationUrl } : {}),
     ...(input.metadata !== undefined ? { metadata: { ...input.metadata } } : {}),
   };
@@ -273,11 +304,16 @@ export interface SignAgentRequestInput {
   target: string;
   action: string;
   amount?: number;
+  amountDecimal?: string;
   currency?: string;
   timestamp?: number;
   nonce?: string;
   mandateJti: string;
   bodyHash?: string;
+  intentHash?: string;
+  stepUpApproved?: boolean;
+  stepUpProof?: StepUpProof;
+  country?: string;
 }
 
 export async function signAgentRequest(
@@ -290,11 +326,16 @@ export async function signAgentRequest(
     target: input.target,
     action: input.action,
     ...(input.amount !== undefined ? { amount: input.amount } : {}),
+    ...(input.amountDecimal !== undefined ? { amountDecimal: input.amountDecimal } : {}),
     ...(input.currency !== undefined ? { currency: input.currency.toUpperCase() } : {}),
     timestamp: input.timestamp ?? Math.floor(Date.now() / 1000),
     nonce: input.nonce ?? globalThis.crypto.randomUUID(),
     mandateJti: input.mandateJti,
     ...(input.bodyHash !== undefined ? { bodyHash: input.bodyHash } : {}),
+    ...(input.intentHash !== undefined ? { intentHash: input.intentHash } : {}),
+    ...(input.stepUpApproved !== undefined ? { stepUpApproved: input.stepUpApproved } : {}),
+    ...(input.stepUpProof !== undefined ? { stepUpProof: input.stepUpProof } : {}),
+    ...(input.country !== undefined ? { country: input.country.trim().toUpperCase() } : {}),
   };
   const canonical = canonicalize(payload);
   const agentSignature = await signEd25519(canonical, agentPrivateKey);
@@ -354,6 +395,8 @@ export async function issueExecutionReceipt(
     requestHash: payload.requestHash,
     verifiedAt: payload.verifiedAt ?? Math.floor(Date.now() / 1000),
     verifierId: payload.verifierId,
+    ...(payload.delegationDepth !== undefined ? { delegationDepth: payload.delegationDepth } : {}),
+    ...(payload.chainJtis !== undefined ? { chainJtis: [...payload.chainJtis] } : {}),
   };
   const canonical = canonicalize(fullPayload);
   const verifierSignature = await signEd25519(canonical, verifierKeyPair.privateKey);
@@ -379,6 +422,16 @@ export async function verifyExecutionReceipt(
 export async function verifyAgentRequest(
   options: VerifyAgentRequestOptions,
 ): Promise<VerifyAgentRequestResult> {
+  // Seamless delegation chain verification when subMandates are provided
+  if (options.subMandates && options.subMandates.length > 0) {
+    const { mandate, subMandates, ...rest } = options;
+    return verifyDelegationChain({
+      ...rest,
+      rootMandate: mandate,
+      subMandates,
+    });
+  }
+
   const now = options.now ?? Math.floor(Date.now() / 1000);
   const maxSkew = options.maxTimestampSkewSeconds ?? 300;
   const verifierId = options.verifierId ?? "mandate-verifier-v0.1";
@@ -396,6 +449,9 @@ export async function verifyAgentRequest(
       const requestHash = agentRequest?.payload
         ? await sha256Base64Url(canonicalize(agentRequest.payload))
         : null;
+      const resolvedReqAmt = agentRequest?.payload
+        ? resolveExactAmount(agentRequest.payload.amount, agentRequest.payload.amountDecimal)
+        : null;
       receipt = await issueExecutionReceipt(
         {
           decision,
@@ -406,8 +462,8 @@ export async function verifyAgentRequest(
           agentPublicKey: agentRequest?.agentPublicKey ?? mandate?.payload?.agentPublicKey ?? null,
           action: agentRequest?.payload?.action ?? options.expectedAction ?? "unknown",
           target: agentRequest?.payload?.target ?? options.expectedTarget ?? "unknown",
-          ...(agentRequest?.payload?.amount !== undefined
-            ? { amount: agentRequest.payload.amount }
+          ...(resolvedReqAmt?.valid && resolvedReqAmt.hasAmount
+            ? { amount: resolvedReqAmt.numeric }
             : {}),
           ...(agentRequest?.payload?.currency !== undefined
             ? { currency: agentRequest.payload.currency }
@@ -545,8 +601,9 @@ export async function verifyAgentRequest(
   }
 
   // 5. Time validity (mandate window + request freshness)
-  if (now < mp.iat) {
-    return buildResult("DENY", "MANDATE_NOT_YET_VALID", "Mandate is not yet valid (now < iat)");
+  const effectiveNbf = mp.nbf ?? mp.iat;
+  if (now < effectiveNbf) {
+    return buildResult("DENY", "MANDATE_NOT_YET_VALID", "Mandate is not yet valid (now < nbf/iat)");
   }
   if (now >= mp.exp) {
     return buildResult("DENY", "MANDATE_EXPIRED", "Mandate has expired (now >= exp)");
@@ -579,12 +636,10 @@ export async function verifyAgentRequest(
     } catch (err) {
       remoteFailure = err instanceof Error ? err.message : "Remote revocation check failed";
     }
-    // Fail closed unless explicitly overridden
     if (remoteFailure !== undefined && options.allowRevocationFailOpen !== true) {
       return buildResult("DENY", "REVOCATION_UNAVAILABLE", "Revocation status unavailable: " + remoteFailure);
     }
   } else if (mp.revocationUrl && !store && options.allowRevocationFailOpen !== true) {
-    // Mandate declares a revocation endpoint but the verifier has no way to check it
     return buildResult(
       "DENY",
       "REVOCATION_UNAVAILABLE",
@@ -603,6 +658,16 @@ export async function verifyAgentRequest(
     }
   }
 
+  // Resolve exact decimal amounts (prevents IEEE-754 drift and dual-field smuggling)
+  const reqAmt = resolveExactAmount(rp.amount, rp.amountDecimal);
+  if (!reqAmt.valid) {
+    return buildResult("DENY", "MANDATE_MALFORMED", reqAmt.reason ?? "Invalid request amount");
+  }
+  const maxAmt = resolveExactAmount(mp.maxAmount, mp.maxAmountDecimal);
+  if (!maxAmt.valid) {
+    return buildResult("DENY", "INVALID_MANDATE", maxAmt.reason ?? "Invalid mandate maxAmount");
+  }
+
   // 8. Cross-check expected server-side parameters (prevents signed-header vs actual-arg mismatch)
   if (options.expectedAction && rp.action !== options.expectedAction) {
     return buildResult(
@@ -618,12 +683,15 @@ export async function verifyAgentRequest(
       `Signed request target "${rp.target}" does not match expected target "${options.expectedTarget}"`,
     );
   }
-  if (options.expectedAmount !== undefined && (rp.amount ?? 0) !== options.expectedAmount) {
-    return buildResult(
-      "DENY",
-      "AMOUNT_EXCEEDED",
-      `Signed request amount (${rp.amount ?? 0}) does not match actual invocation amount (${options.expectedAmount})`,
-    );
+  if (options.expectedAmount !== undefined) {
+    const expMinor = parseDecimalToMinorUnits(options.expectedAmount);
+    if (reqAmt.minorUnits !== expMinor) {
+      return buildResult(
+        "DENY",
+        "AMOUNT_EXCEEDED",
+        `Signed request amount (${reqAmt.numeric}) does not match actual invocation amount (${options.expectedAmount})`,
+      );
+    }
   }
   if (
     options.expectedCurrency &&
@@ -655,7 +723,22 @@ export async function verifyAgentRequest(
     );
   }
 
-  // 11. Call count & cumulative monetary spend check
+  // 10b. Prompt-Injection Policy Firewall (intentHash, UTC hours, step-up proof, geo-fence)
+  const policyRes = await verifyPolicyFirewall({
+    policy: mp.policy,
+    agentRequest,
+    mandateJti: mp.jti,
+    trustedHumanKey,
+    now,
+    effectiveAmountMinorUnits: reqAmt.minorUnits,
+    ...(options.expectedCountry !== undefined ? { expectedCountry: options.expectedCountry } : {}),
+    ...(options.maxStepUpAgeSeconds !== undefined ? { maxStepUpAgeSeconds: options.maxStepUpAgeSeconds } : {}),
+  });
+  if (!policyRes.ok) {
+    return buildResult("DENY", policyRes.errorCode, policyRes.reason);
+  }
+
+  // 11. Call count & cumulative monetary spend check (exact integer minor units)
   const currentUsage = store ? await store.getUsage(mp.jti) : { spent: 0, calls: 0 };
 
   if (mp.maxCalls !== undefined && currentUsage.calls + 1 > mp.maxCalls) {
@@ -667,67 +750,55 @@ export async function verifyAgentRequest(
     );
   }
 
-  const reqAmount = rp.amount ?? 0;
-  if (reqAmount < 0 || !Number.isFinite(reqAmount)) {
-    return buildResult("DENY", "MANDATE_MALFORMED", "Request amount must be a finite non-negative number");
+  if (mp.currency && rp.currency && rp.currency.toUpperCase() !== mp.currency.toUpperCase()) {
+    return buildResult(
+      "DENY",
+      "CURRENCY_MISMATCH",
+      `Request currency "${rp.currency}" does not match mandate currency "${mp.currency}"`,
+      { usage: currentUsage },
+    );
+  }
+  if (mp.currency && reqAmt.minorUnits > 0n && !rp.currency) {
+    return buildResult(
+      "DENY",
+      "CURRENCY_MISMATCH",
+      `Request must specify currency "${mp.currency}" for monetary actions`,
+      { usage: currentUsage },
+    );
   }
 
-  if (reqAmount > 0) {
-    if (mp.maxAmount === undefined) {
+  if (maxAmt.hasAmount) {
+    const spentMinor = parseDecimalToMinorUnits(currentUsage.spent);
+    const projectedMinor = spentMinor + reqAmt.minorUnits;
+    if (projectedMinor > maxAmt.minorUnits) {
+      const remaining = Math.max(0, minorUnitsToNumber(maxAmt.minorUnits - spentMinor));
       return buildResult(
         "DENY",
         "AMOUNT_EXCEEDED",
-        "Mandate does not authorize monetary spend (maxAmount is not set)",
-        { usage: currentUsage, remainingBudget: 0 },
-      );
-    }
-    if (mp.currency && rp.currency && mp.currency.toUpperCase() !== rp.currency.toUpperCase()) {
-      return buildResult(
-        "DENY",
-        "CURRENCY_MISMATCH",
-        `Request currency "${rp.currency}" does not match mandate currency "${mp.currency}"`,
-        { usage: currentUsage },
-      );
-    }
-    if (mp.currency && !rp.currency) {
-      return buildResult(
-        "DENY",
-        "CURRENCY_MISMATCH",
-        `Request must specify currency "${mp.currency}"`,
-        { usage: currentUsage },
-      );
-    }
-    const projectedSpend = Math.round((currentUsage.spent + reqAmount) * 1_000_000) / 1_000_000;
-    if (projectedSpend > mp.maxAmount) {
-      const remaining = Math.max(0, Math.round((mp.maxAmount - currentUsage.spent) * 1_000_000) / 1_000_000);
-      return buildResult(
-        "DENY",
-        "AMOUNT_EXCEEDED",
-        `Requested ${reqAmount}${mp.currency ? " " + mp.currency : ""} exceeds remaining budget of ${remaining}${mp.currency ? " " + mp.currency : ""} (cap: ${mp.maxAmount})`,
+        `Amount ${reqAmt.numeric} exceeds remaining mandate budget (spent ${currentUsage.spent} + ${reqAmt.numeric} > max ${maxAmt.numeric})`,
         { usage: currentUsage, remainingBudget: remaining },
       );
     }
   }
 
-  // 12. Commit nonce & usage on ALLOW
-  let nextUsage: MandateUsage = {
-    spent: Math.round((currentUsage.spent + reqAmount) * 1_000_000) / 1_000_000,
+  // 12. Commit nonce & usage to store
+  let updatedUsage: MandateUsage = {
+    spent: minorUnitsToNumber(parseDecimalToMinorUnits(currentUsage.spent) + reqAmt.minorUnits),
     calls: currentUsage.calls + 1,
     lastUsedAt: now,
   };
   if (store) {
-    const ttl = Math.max(60, mp.exp - now);
+    const ttl = Math.max(60, mp.exp - now + maxSkew);
     await store.recordNonce(mp.jti, rp.nonce, ttl);
-    nextUsage = await store.recordUsage(mp.jti, reqAmount, 1);
+    updatedUsage = await store.recordUsage(mp.jti, reqAmt.numeric, 1);
   }
 
-  const remainingBudget =
-    mp.maxAmount !== undefined
-      ? Math.max(0, Math.round((mp.maxAmount - nextUsage.spent) * 1_000_000) / 1_000_000)
-      : undefined;
+  const remainingBudget = maxAmt.hasAmount
+    ? Math.max(0, minorUnitsToNumber(maxAmt.minorUnits - parseDecimalToMinorUnits(updatedUsage.spent)))
+    : undefined;
 
   return buildResult("ALLOW", undefined, undefined, {
-    usage: nextUsage,
+    usage: updatedUsage,
     ...(remainingBudget !== undefined ? { remainingBudget } : {}),
   });
 }
