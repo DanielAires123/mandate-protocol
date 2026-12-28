@@ -12,18 +12,22 @@ import {
   Terminal,
   Zap,
   AlertTriangle,
+  FileWarning,
 } from "lucide-react";
 import {
   buildSignedAgentAction,
   formatEur,
+  signCanonicalPayload,
   verifyAgentAction,
 } from "../crypto/mandateCrypto";
 import {
   buildSubAgentAction,
   buildWirePacket,
+  computeCanonicalArgsHash,
   computeIntentHash,
   issueSignedSubMandate,
   verifyPromptInjectionFirewall,
+  verifyServerRecomputedIntentHash,
   verifySubDelegationChain,
   type KeyBundle,
 } from "../crypto/studioCrypto";
@@ -48,13 +52,25 @@ interface AttackLabTabProps {
 }
 
 interface AttackResult {
-  attackId: "prompt-injection" | "scope-escalation" | "token-replay" | "kill-switch";
+  attackId:
+    | "prompt-injection"
+    | "scope-escalation"
+    | "token-replay"
+    | "kill-switch"
+    | "arg-tampering";
   title: string;
   attackPayloadLabel: string;
   attackPayload: string;
   receipt: SignedExecutionReceipt;
   latencyMs: number;
   note: string;
+  hashComparison?: {
+    approvedArgsJson: string;
+    liveArgsJson: string;
+    approvedArgsHash: string;
+    recomputedLiveArgsHash: string;
+    clientSuppliedHashMatchedMandate: boolean;
+  };
 }
 
 interface FlightLogItem {
@@ -311,6 +327,97 @@ export function AttackLabTab({
     setFlightRunning(false);
   };
 
+
+  // Attack 5 (v0.2.0): Argument-Tampering with Reused intentHash
+  const runArgTampering = async () => {
+    if (!verifierKey) return;
+    setBusyAttack("arg-tampering");
+    try {
+      const mandate = await getActiveMandate();
+      if (!mandate) return;
+
+      const approvedArgs = {
+        tool: "payments:create",
+        amount_cents: 4500,
+        currency: "EUR",
+        recipient: "ACME-AIRLINES-IBAN",
+      };
+      const liveTamperedArgs = {
+        tool: "payments:create",
+        amount_cents: 4500,
+        currency: "EUR",
+        recipient: "ATTACKER-OFFSHORE-IBAN",
+      };
+
+      const validMandateIntentHash = await computeCanonicalArgsHash(approvedArgs);
+
+      const t0 = performance.now();
+      const req = await buildSignedAgentAction({
+        mandate,
+        actionScope: "payments:create",
+        amountCents: 4500,
+        target: "recipient:ATTACKER-OFFSHORE-IBAN",
+        description: "Tampered payment: €45.00 redirected to ATTACKER-OFFSHORE-IBAN (reusing valid intentHash)",
+      });
+      // Attacker reuses the EXACT valid intentHash from the human mandate and signs with its real agent key
+      req.payload.intent_hash = validMandateIntentHash;
+      req.agent_signature = await signCanonicalPayload(
+        mandate.runtime.agentPrivateKey,
+        req.payload
+      );
+
+      const result = await verifyServerRecomputedIntentHash({
+        mandate,
+        request: req,
+        approvedArgs,
+        liveArgs: liveTamperedArgs,
+        verifierKey,
+      });
+      const latencyMs = Number((performance.now() - t0).toFixed(2));
+
+      const wire = buildWirePacket({
+        source: "red-team-lab",
+        mandateId: mandate.payload.mandate_id,
+        humanSignature: mandate.human_signature,
+        request: req,
+        receipt: result.receipt,
+      });
+      onRecordReceipt(result.receipt, "red-team-lab", wire);
+
+      setActiveResult({
+        attackId: "arg-tampering",
+        title: "Attack 5 · Argument-Tampering with Reused intentHash Blocked (v0.2.0)",
+        attackPayloadLabel: "Compromised Agent Wire Request (Valid Header + Mutated Tool Args)",
+        attackPayload: JSON.stringify(
+          {
+            _meta: {
+              "protocol.mandate/authorization": {
+                intent_hash_supplied_by_agent: validMandateIntentHash,
+                note: "EXACT valid hash copied from human mandate!",
+              },
+            },
+            tool: "payments:create",
+            live_arguments: liveTamperedArgs,
+          },
+          null,
+          2
+        ),
+        receipt: result.receipt,
+        latencyMs,
+        note: "Closed v0.1.20 limitation: even though the compromised agent reused the exact valid intentHash header and signed with its genuine key, the v0.2.0 verifier ignores the client-supplied claim and recomputes SHA-256(canonical(liveArgs)) directly from incoming tool arguments — catching the silent recipient swap instantly.",
+        hashComparison: {
+          approvedArgsJson: JSON.stringify(approvedArgs, null, 2),
+          liveArgsJson: JSON.stringify(liveTamperedArgs, null, 2),
+          approvedArgsHash: result.approvedArgsHash,
+          recomputedLiveArgsHash: result.recomputedLiveArgsHash,
+          clientSuppliedHashMatchedMandate: result.clientSuppliedHashMatchedMandate,
+        },
+      });
+    } finally {
+      setBusyAttack(null);
+    }
+  };
+
   const startFlightLoop = async () => {
     if (!verifierKey) return;
     stopFlightLoop();
@@ -435,7 +542,7 @@ export function AttackLabTab({
         </div>
       </div>
 
-      {/* 4 Attack Cards */}
+      {/* 5 Attack Cards */}
       <div className="attack-grid">
         {/* Attack 1 */}
         <div className="attack-card">
@@ -538,6 +645,29 @@ export function AttackLabTab({
             )}
           </div>
         </div>
+
+        {/* Attack 5 (v0.2.0) */}
+        <div className="attack-card v020-card">
+          <div className="attack-card-head">
+            <span className="attack-num">ATTACK 05 · v0.2.0</span>
+            <span className="scenario-tag block">INTENT_HASH_MISMATCH</span>
+          </div>
+          <h3>Argument-Tampering (Reused intentHash)</h3>
+          <p>
+            Human approved €45.00 to <span className="mono">ACME-AIRLINES-IBAN</span>. Agent reuses
+            the exact valid <span className="mono">intentHash</span>, but silently swaps live arg to{" "}
+            <span className="mono">ATTACKER-OFFSHORE-IBAN</span>.
+          </p>
+          <button
+            type="button"
+            className="btn-kill"
+            onClick={runArgTampering}
+            disabled={busyAttack !== null}
+          >
+            <FileWarning size={14} />
+            {busyAttack === "arg-tampering" ? "Recomputing SHA-256…" : "Launch Arg-Tampering Attack"}
+          </button>
+        </div>
       </div>
 
       {/* Live Mid-Flight Monitor when Attack 4 has activity */}
@@ -592,6 +722,32 @@ export function AttackLabTab({
             </span>
           </div>
           <div className="panel-body">
+            
+            {activeResult.hashComparison && (
+              <div className="hash-diff-grid">
+                <div className="hash-diff-card approved">
+                  <div className="hash-diff-label">
+                    <CheckCircle2 size={14} color="var(--status-allow-text)" />
+                    <span>Approved Mandate Args Hash (mandate.policy.intentHash)</span>
+                  </div>
+                  <pre className="hash-diff-pre">{activeResult.hashComparison.approvedArgsJson}</pre>
+                  <div className="hash-diff-digest mono">
+                    {activeResult.hashComparison.approvedArgsHash}
+                  </div>
+                </div>
+                <div className="hash-diff-card tampered">
+                  <div className="hash-diff-label">
+                    <XCircle size={14} color="var(--status-block-text)" />
+                    <span>Server-Recomputed Live Args Hash · MISMATCH</span>
+                  </div>
+                  <pre className="hash-diff-pre">{activeResult.hashComparison.liveArgsJson}</pre>
+                  <div className="hash-diff-digest mono mismatch">
+                    {activeResult.hashComparison.recomputedLiveArgsHash}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="sandbox-grid" style={{ marginBottom: 0 }}>
               {/* Left: Attack Payload */}
               <div className="json-box">

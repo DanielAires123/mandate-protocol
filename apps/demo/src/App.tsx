@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Share2, Check, CheckCircle2, XCircle, X } from "lucide-react";
+import { Share2, Check, CheckCircle2, XCircle, X, Info } from "lucide-react";
 import { Header, type ActiveTab } from "./components/Header";
 import { MandateSigner } from "./components/MandateSigner";
-import { AgentSimulator, type SimulationScenario } from "./components/AgentSimulator";
+import {
+  AgentSimulator,
+  type PendingStepUpState,
+  type SimulationScenario,
+} from "./components/AgentSimulator";
 import { KillSwitchVault } from "./components/KillSwitchVault";
 import { DelegationGraphTab } from "./components/DelegationGraphTab";
 import { AttackLabTab } from "./components/AttackLabTab";
@@ -24,9 +28,11 @@ import {
   buildWirePacket,
   decodeMandateSnapshot,
   encodeMandateSnapshot,
+  signStepUpChallenge,
   verifyHashChain,
   type KeyBundle,
 } from "./crypto/studioCrypto";
+import { describeMandatePlainEnglish } from "./utils/describeMandate";
 import type {
   AuditLogEntry,
   AuthMethod,
@@ -49,8 +55,10 @@ export function App() {
   const [lastReceipt, setLastReceipt] = useState<SignedExecutionReceipt | null>(null);
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [lastAllowedNonce, setLastAllowedNonce] = useState<string | null>(null);
+  const [pendingStepUp, setPendingStepUp] = useState<PendingStepUpState | null>(null);
+  const [showExplainer, setShowExplainer] = useState(true);
 
-  // v0.1.20 Forensic Hash-Chained Ledger & Live Wire Inspector
+  // v0.2.0 Forensic Hash-Chained Ledger & Live Wire Inspector
   const [ledger, setLedger] = useState<HashChainLedgerEntry[]>([]);
   const [cleanLedgerBackup, setCleanLedgerBackup] = useState<HashChainLedgerEntry[] | null>(null);
   const [chainStatus, setChainStatus] = useState<ChainVerificationResult>({
@@ -70,6 +78,7 @@ export function App() {
 
   const revokedIdsRef = useRef<Set<string>>(new Set());
   const seenNoncesRef = useRef<Set<string>>(new Set());
+  const usedStepUpIdsRef = useRef<Set<string>>(new Set());
   const ledgerQueueRef = useRef<Promise<void>>(Promise.resolve());
   const ledgerRef = useRef<HashChainLedgerEntry[]>([]);
 
@@ -133,6 +142,9 @@ export function App() {
     agentName: string;
     scopes: MandateScope[];
     maxSpendCents: number;
+    stepUpThresholdCents?: number;
+    targetAudience?: string;
+    maxCalls?: number;
     ttlMinutes: number;
     authMethod: AuthMethod;
     passkey: PasskeyRegistration | null;
@@ -144,14 +156,16 @@ export function App() {
     });
     setMandates((prev) => [signed, ...prev]);
     setSelectedMandateId(signed.payload.mandate_id);
+    setPendingStepUp(null);
   };
 
   const handleEnsureParentMandate = useCallback(async (): Promise<SignedMandate | null> => {
     if (!humanKey) return null;
     const signed = await issueSignedMandate({
       agentName: "Orchestrator-Agent-A",
-      scopes: ["purchase", "crm:read", "email:draft"],
+      scopes: ["purchase", "payments:create", "crm:read", "email:draft"],
       maxSpendCents: 20000,
+      stepUpThresholdCents: 5000,
       ttlMinutes: 30,
       authMethod: "ecdsa-p256-local",
       passkey: null,
@@ -170,6 +184,7 @@ export function App() {
   }) => {
     if (!verifierKey) return;
     const { mandate, scenario, tamperPayload, replayAttack } = params;
+    setPendingStepUp(null);
 
     const request = await buildSignedAgentAction({
       mandate,
@@ -185,7 +200,21 @@ export function App() {
       verifierKey,
       revokedMandateIds: revokedIdsRef.current,
       seenNonces: seenNoncesRef.current,
+      usedStepUpChallengeIds: usedStepUpIdsRef.current,
     });
+
+    // If the action triggered a single-use Passkey Step-Up challenge, surface the interactive approval card
+    if (result.receipt.payload.reason_code === "STEP_UP_REQUIRED" && result.stepUpChallenge) {
+      setLastReceipt(result.receipt);
+      setPendingStepUp({
+        mandate,
+        scenario,
+        request,
+        challenge: result.stepUpChallenge,
+        denyReceipt: result.receipt,
+      });
+      return;
+    }
 
     if (result.consumedNonce) {
       seenNoncesRef.current.add(result.consumedNonce);
@@ -229,6 +258,98 @@ export function App() {
       receipt: result.receipt,
     });
     recordReceiptToLedger(result.receipt, "sandbox", wire);
+  };
+
+  const handleApproveStepUp = async () => {
+    if (!pendingStepUp || !humanKey || !verifierKey) return;
+    const { mandate, scenario, request, challenge } = pendingStepUp;
+    // Fetch latest mandate runtime state (e.g. if revoked in the meantime)
+    const latestMandate =
+      mandates.find((m) => m.payload.mandate_id === mandate.payload.mandate_id) ?? mandate;
+
+    const approval = await signStepUpChallenge(challenge, humanKey);
+    const result = await verifyAgentAction(latestMandate, request, {
+      verifierKey,
+      revokedMandateIds: revokedIdsRef.current,
+      seenNonces: seenNoncesRef.current,
+      stepUpApproval: approval,
+      usedStepUpChallengeIds: usedStepUpIdsRef.current,
+    });
+
+    if (result.consumedStepUpChallengeId) {
+      usedStepUpIdsRef.current.add(result.consumedStepUpChallengeId);
+    }
+    if (result.consumedNonce) {
+      seenNoncesRef.current.add(result.consumedNonce);
+      setLastAllowedNonce(result.consumedNonce);
+    }
+    if (result.updatedSpentCents !== latestMandate.runtime.spent_cents) {
+      setMandates((prev) =>
+        prev.map((m) =>
+          m.payload.mandate_id === latestMandate.payload.mandate_id
+            ? { ...m, runtime: { ...m.runtime, spent_cents: result.updatedSpentCents } }
+            : m
+        )
+      );
+    }
+
+    setPendingStepUp(null);
+    setLastReceipt(result.receipt);
+    setAuditLog((prev) => [
+      {
+        id: result.receipt.payload.receipt_id,
+        timestamp: result.receipt.payload.verified_at,
+        mandate_id: latestMandate.payload.mandate_id,
+        agent_name: latestMandate.payload.agent_name,
+        action_scope: scenario.actionScope,
+        amount_cents: scenario.amountCents,
+        description: `${scenario.description} [Passkey Step-Up Approved]`,
+        decision: result.receipt.payload.decision,
+        reason_code: result.receipt.payload.reason_code,
+        receipt: result.receipt,
+      },
+      ...prev,
+    ]);
+
+    const wire = buildWirePacket({
+      source: "sandbox",
+      mandateId: latestMandate.payload.mandate_id,
+      humanSignature: latestMandate.human_signature,
+      request,
+      receipt: result.receipt,
+    });
+    recordReceiptToLedger(result.receipt, "sandbox", wire);
+  };
+
+  const handleDenyStepUp = () => {
+    if (!pendingStepUp) return;
+    const { mandate, scenario, request, denyReceipt } = pendingStepUp;
+    setPendingStepUp(null);
+    setLastReceipt(denyReceipt);
+    setAuditLog((prev) => [
+      {
+        id: denyReceipt.payload.receipt_id,
+        timestamp: denyReceipt.payload.verified_at,
+        mandate_id: mandate.payload.mandate_id,
+        agent_name: mandate.payload.agent_name,
+        action_scope: scenario.actionScope,
+        amount_cents: scenario.amountCents,
+        description: `${scenario.description} [Step-Up Denied by Human]`,
+        decision: denyReceipt.payload.decision,
+        reason_code: denyReceipt.payload.reason_code,
+        receipt: denyReceipt,
+      },
+      ...prev,
+    ]);
+
+    const wire = buildWirePacket({
+      source: "sandbox",
+      mandateId: mandate.payload.mandate_id,
+      humanSignature: mandate.human_signature,
+      request,
+      receipt: denyReceipt,
+    });
+    recordReceiptToLedger(denyReceipt, "sandbox", wire);
   };
 
   const handleRevokeMandate = (mandateId: string) => {
@@ -307,17 +428,20 @@ export function App() {
       {sharedSnapshot && (
         <div className={`snapshot-banner ${sharedSnapshot.valid ? "valid" : "invalid"}`}>
           <div className="snapshot-banner-inner">
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
               {sharedSnapshot.valid ? (
-                <CheckCircle2 size={18} color="var(--status-allow-text)" />
+                <CheckCircle2 size={18} color="var(--status-allow-text)" style={{ marginTop: 2, flexShrink: 0 }} />
               ) : (
-                <XCircle size={18} color="var(--status-block-text)" />
+                <XCircle size={18} color="var(--status-block-text)" style={{ marginTop: 2, flexShrink: 0 }} />
               )}
               <div>
                 <div style={{ fontWeight: 600, fontSize: 13 }}>
                   {sharedSnapshot.valid
                     ? "Shared Mandate URL Snapshot Cryptographically Verified (ECDSA P-256 · Zero Backend)"
                     : "Shared Mandate URL Snapshot FAILED Signature Verification"}
+                </div>
+                <div className="snapshot-poa">
+                  {describeMandatePlainEnglish(sharedSnapshot.snapshot)}
                 </div>
                 <div className="mono" style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
                   {sharedSnapshot.snapshot.payload.mandate_id} ·{" "}
@@ -345,16 +469,37 @@ export function App() {
       <main className="main-content">
         {activeTab === "sandbox" && (
           <>
+            {showExplainer && (
+              <div className="explainer-bar" role="note">
+                <div className="explainer-bar-text">
+                  <Info size={14} color="var(--accent-cyan)" style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong>What is this?</strong> A digital power of attorney for AI agents — sign
+                    strict spending &amp; scope limits with WebCrypto, test live prompt-injection
+                    attacks, and audit every receipt.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="explainer-dismiss"
+                  onClick={() => setShowExplainer(false)}
+                  aria-label="Dismiss explainer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
             <div className="hero-strip">
               <div>
                 <div className="hero-eyebrow">
-                  Mandate Protocol v0.1.20 · Real Browser WebCrypto ECDSA P-256 &amp; WebAuthn
+                  Mandate Protocol v0.2.0 · Real Browser WebCrypto ECDSA P-256 &amp; WebAuthn
                 </div>
                 <h1>Cryptographic Human-to-Agent Delegation Studio</h1>
                 <p>
-                  Sign a scoped, budget-capped mandate with real browser WebCrypto, watch an AI
-                  agent execute signed requests, test prompt-injection blocks, or share a verifiable
-                  zero-backend mandate snapshot via URL.
+                  Sign a scoped, budget-capped mandate with real browser WebCrypto, approve
+                  high-value actions with single-use Passkey Step-Up challenges, or share a
+                  verifiable zero-backend mandate snapshot via URL.
                 </p>
               </div>
               {mandates.length > 0 && (
@@ -362,10 +507,10 @@ export function App() {
                   type="button"
                   className="btn-secondary"
                   onClick={handleShareMandateSnapshot}
-                  title="Encodes public mandate payload + signature into URL hash (never private keys)"
+                  title="Encodes the active signed mandate (public key only — zero private keys) into a shareable URL hash"
                 >
                   {shareCopied ? <Check size={14} /> : <Share2 size={14} />}
-                  {shareCopied ? "Share URL Copied!" : "Share Mandate Snapshot"}
+                  {shareCopied ? "Shareable URL Copied ✓" : "Share Mandate URL"}
                 </button>
               )}
             </div>
@@ -380,8 +525,14 @@ export function App() {
               <AgentSimulator
                 mandates={mandates}
                 selectedMandateId={selectedMandateId}
-                onSelectMandate={setSelectedMandateId}
+                onSelectMandate={(id) => {
+                  setSelectedMandateId(id);
+                  setPendingStepUp(null);
+                }}
                 onSimulateAction={handleSimulateAction}
+                pendingStepUp={pendingStepUp}
+                onApproveStepUp={handleApproveStepUp}
+                onDenyStepUp={handleDenyStepUp}
                 lastReceipt={lastReceipt}
                 hasPreviousNonce={Boolean(lastAllowedNonce)}
               />

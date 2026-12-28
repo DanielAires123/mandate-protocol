@@ -20,7 +20,9 @@ import type {
   SignedActionRequest,
   SignedExecutionReceipt,
   SignedMandate,
+  SignedStepUpApproval,
   SignedSubMandate,
+  StepUpChallenge,
   SubMandatePayload,
   VerificationStep,
 } from "../types/mandate";
@@ -77,7 +79,7 @@ export async function issueSignedSubMandate(
   );
 
   const payload: SubMandatePayload = {
-    version: "0.1.20",
+    version: "0.2.0",
     mandate_id: randomId("submnd"),
     parent_mandate_id: input.parentMandate.payload.mandate_id,
     depth: 1,
@@ -455,7 +457,7 @@ export async function verifySubDelegationChain(input: {
 
   const totalDuration = Number((performance.now() - totalStart).toFixed(2));
   const receiptPayload: ExecutionReceiptPayload = {
-    version: "0.1.20",
+    version: "0.2.0",
     receipt_id: randomId("rcpt"),
     decision,
     reason_code: reasonCode,
@@ -621,7 +623,7 @@ export async function verifyPromptInjectionFirewall(input: {
 
   const totalDuration = Number((performance.now() - totalStart).toFixed(2));
   const receiptPayload: ExecutionReceiptPayload = {
-    version: "0.1.20",
+    version: "0.2.0",
     receipt_id: randomId("rcpt"),
     decision,
     reason_code: reasonCode,
@@ -895,7 +897,7 @@ export async function verifyStandaloneJson(
 
 export function encodeMandateSnapshot(mandate: SignedMandate): string {
   const snapshot: PublicMandateSnapshot = {
-    version: "0.1.20",
+    version: "0.2.0",
     kind: "mandate_snapshot",
     payload: mandate.payload,
     human_signature: mandate.human_signature,
@@ -937,7 +939,7 @@ export function buildWirePacket(input: {
   audience?: string;
 }): LiveWirePacket {
   const { source, mandateId, humanSignature, request, receipt, pairwiseSub, audience } = input;
-  const compactToken = `mnd_v0120.${mandateId}.${humanSignature.slice(0, 24)}…`;
+  const compactToken = `mnd_v020.${mandateId}.${humanSignature.slice(0, 24)}…`;
   const compactProof = `prf_es256.${request.payload.nonce.slice(0, 12)}.${request.agent_signature.slice(0, 24)}…`;
   const compactReceipt = `rcpt_es256.${receipt.payload.receipt_id}.${receipt.verifier_signature.slice(0, 20)}…`;
 
@@ -955,7 +957,7 @@ export function buildWirePacket(input: {
       },
       _meta: {
         "protocol.mandate/authorization": {
-          version: "0.1.20",
+          version: "0.2.0",
           mandate_id: mandateId,
           mandate_token: compactToken,
           agent_proof: compactProof,
@@ -969,7 +971,7 @@ export function buildWirePacket(input: {
   };
 
   const httpHeaders: Record<string, string> = {
-    "X-Mandate-Version": "0.1.20",
+    "X-Mandate-Version": "0.2.0",
     "X-Mandate-Token": compactToken,
     "X-Mandate-Proof": compactProof,
     "X-Mandate-Receipt": compactReceipt,
@@ -985,5 +987,157 @@ export function buildWirePacket(input: {
     reasonCode: receipt.payload.reason_code,
     mcpJsonRpc,
     httpHeaders,
+  };
+}
+
+// ============================================================================
+// v0.2.0 — Single-Use Passkey Step-Up Signing & Server-Side Args IntentHash
+// ============================================================================
+
+export async function signStepUpChallenge(
+  challenge: StepUpChallenge,
+  humanKey: KeyBundle
+): Promise<SignedStepUpApproval> {
+  const humanSignature = await signCanonicalPayload(humanKey.keyPair.privateKey, challenge);
+  return {
+    challenge,
+    human_key_thumbprint: humanKey.thumbprint,
+    human_signature: humanSignature,
+    approved_at: new Date().toISOString(),
+  };
+}
+
+export async function computeCanonicalArgsHash(args: Record<string, unknown>): Promise<string> {
+  const hex = await sha256Hex(canonicalize(args));
+  return `sha256:${hex}`;
+}
+
+export interface ServerArgsRecomputeResult {
+  receipt: SignedExecutionReceipt;
+  approvedArgsHash: string;
+  recomputedLiveArgsHash: string;
+  clientSuppliedHashMatchedMandate: boolean;
+}
+
+/**
+ * v0.2.0 Closed Security Limitation:
+ * Recomputes SHA-256(canonical(liveArgs)) directly on the server from the incoming
+ * tool arguments instead of trusting a client-supplied intentHash header.
+ */
+export async function verifyServerRecomputedIntentHash(input: {
+  mandate: SignedMandate;
+  request: SignedActionRequest;
+  approvedArgs: Record<string, unknown>;
+  liveArgs: Record<string, unknown>;
+  verifierKey: KeyBundle;
+}): Promise<ServerArgsRecomputeResult> {
+  const { mandate, request, approvedArgs, liveArgs, verifierKey } = input;
+  const totalStart = performance.now();
+  const checks: VerificationStep[] = [];
+  let decision: "ALLOWED" | "BLOCKED" = "ALLOWED";
+  let reasonCode: ReasonCode = "OK";
+
+  const approvedArgsHash = await computeCanonicalArgsHash(approvedArgs);
+  const recomputedLiveArgsHash = await computeCanonicalArgsHash(liveArgs);
+  const clientSuppliedHashMatchedMandate = request.payload.intent_hash === approvedArgsHash;
+
+  const t1 = performance.now();
+  const humanSigOk = await verifyCanonicalPayload(
+    mandate.payload.issuer_public_jwk,
+    mandate.payload,
+    mandate.human_signature
+  );
+  checks.push({
+    id: "HUMAN_MANDATE_SIGNATURE",
+    label: "Human Mandate Signature (P-256)",
+    status: humanSigOk ? "PASS" : "FAIL",
+    detail: humanSigOk
+      ? `Verified human key ${mandate.payload.issuer_key_thumbprint}`
+      : "Invalid human signature",
+    duration_ms: Number((performance.now() - t1).toFixed(2)),
+  });
+
+  const t2 = performance.now();
+  const agentSigOk = await verifyCanonicalPayload(
+    mandate.payload.agent_public_jwk,
+    request.payload,
+    request.agent_signature
+  );
+  checks.push({
+    id: "AGENT_REQUEST_SIGNATURE",
+    label: "Agent Request Signature (Bound Key)",
+    status: agentSigOk ? "PASS" : "FAIL",
+    detail: agentSigOk
+      ? `Signed by compromised agent key ${mandate.payload.agent_key_thumbprint} — client reused valid intentHash`
+      : "Invalid agent signature",
+    duration_ms: Number((performance.now() - t2).toFixed(2)),
+  });
+
+  // Server-side recomputation of SHA-256(canonical(liveArgs))
+  const t3 = performance.now();
+  const serverHashMatches = recomputedLiveArgsHash === approvedArgsHash;
+  const d3 = Number((performance.now() - t3).toFixed(2));
+  if (!serverHashMatches) {
+    decision = "BLOCKED";
+    reasonCode = "INTENT_HASH_MISMATCH";
+    checks.push({
+      id: "INTENT_HASH_CHECK",
+      label: "Server-Recomputed Live Args Hash",
+      status: "FAIL",
+      detail: `Mandate expects ${approvedArgsHash.slice(0, 23)}…, server recomputed ${recomputedLiveArgsHash.slice(0, 23)}… from live args (reused header rejected!)`,
+      duration_ms: d3,
+    });
+  } else {
+    checks.push({
+      id: "INTENT_HASH_CHECK",
+      label: "Server-Recomputed Live Args Hash",
+      status: "PASS",
+      detail: `Server-recomputed hash matches mandate.policy.intentHash (${approvedArgsHash.slice(0, 23)}…)`,
+      duration_ms: d3,
+    });
+  }
+
+  const remaining = Math.max(0, mandate.payload.max_spend_cents - mandate.runtime.spent_cents);
+  const totalDuration = Number((performance.now() - totalStart).toFixed(2));
+
+  const receiptPayload: ExecutionReceiptPayload = {
+    version: "0.2.0",
+    receipt_id: randomId("rcpt"),
+    decision,
+    reason_code: reasonCode,
+    mandate_id: mandate.payload.mandate_id,
+    request_id: request.payload.request_id,
+    agent_name: mandate.payload.agent_name,
+    action_scope: request.payload.action_scope,
+    amount_cents: request.payload.amount_cents,
+    currency: "EUR",
+    remaining_budget_cents: remaining,
+    request_nonce: request.payload.nonce,
+    verified_at: new Date().toISOString(),
+    total_duration_ms: totalDuration,
+    checks,
+  };
+
+  const verifierSignature = await signCanonicalPayload(
+    verifierKey.keyPair.privateKey,
+    receiptPayload
+  );
+  const receiptSignatureValid = await verifyCanonicalPayload(
+    verifierKey.publicJwk,
+    receiptPayload,
+    verifierSignature
+  );
+
+  return {
+    receipt: {
+      payload: receiptPayload,
+      verifier_key_thumbprint: verifierKey.thumbprint,
+      verifier_public_jwk: verifierKey.publicJwk,
+      verifier_signature: verifierSignature,
+      receipt_signature_valid: receiptSignatureValid,
+    },
+    approvedArgsHash,
+    recomputedLiveArgsHash,
+    clientSuppliedHashMatchedMandate,
   };
 }

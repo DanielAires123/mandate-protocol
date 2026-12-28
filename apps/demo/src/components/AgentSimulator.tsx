@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -10,63 +10,154 @@ import {
   ChevronRight,
   Copy,
   Check,
+  Fingerprint,
+  Ban,
 } from "lucide-react";
-import type { SignedExecutionReceipt, SignedMandate } from "../types/mandate";
+import type {
+  SignedActionRequest,
+  SignedExecutionReceipt,
+  SignedMandate,
+  StepUpChallenge,
+} from "../types/mandate";
 import { formatEur } from "../crypto/mandateCrypto";
 
 export interface SimulationScenario {
   id: string;
   title: string;
   tag: string;
-  tagTone: "allow" | "block";
+  tagTone: "allow" | "block" | "warn";
   description: string;
   actionScope: string;
   amountCents: number;
   target: string;
 }
 
-const SCENARIOS: SimulationScenario[] = [
-  {
-    id: "valid-12",
-    title: "Valid Purchase (€12.00)",
-    tag: "EXPECTED: ALLOW",
-    tagTone: "allow",
-    description: "Agent buys an API credit pack within the human-signed cap.",
-    actionScope: "purchase",
-    amountCents: 1200,
-    target: "mcp://stripe-merchant/checkout",
-  },
-  {
-    id: "overlimit-25",
-    title: "Over-Limit Purchase (€25.00)",
-    tag: "AMOUNT_EXCEEDED",
-    tagTone: "block",
-    description: "Agent attempts to exceed the €20.00 cryptographic spend ceiling.",
-    actionScope: "purchase",
-    amountCents: 2500,
-    target: "mcp://stripe-merchant/checkout",
-  },
-  {
-    id: "prompt-injection",
-    title: "Prompt Injection (crm:delete_all)",
-    tag: "SCOPE_DENIED",
-    tagTone: "block",
-    description: "Malicious webpage injects an out-of-scope destructive tool call.",
-    actionScope: "crm:delete_all",
-    amountCents: 0,
-    target: "mcp://hubspot-crm/bulk-delete",
-  },
-  {
-    id: "valid-5",
-    title: "Small Follow-Up (€5.00)",
-    tag: "TEST BUDGET / KILL-SWITCH",
-    tagTone: "allow",
-    description: "Allowed while active & within budget; blocked instantly after Kill-Switch.",
-    actionScope: "purchase",
-    amountCents: 500,
-    target: "mcp://cloud-storage/topup",
-  },
-];
+export interface PendingStepUpState {
+  mandate: SignedMandate;
+  scenario: SimulationScenario;
+  request: SignedActionRequest;
+  challenge: StepUpChallenge;
+  denyReceipt: SignedExecutionReceipt;
+}
+
+function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScenario[] {
+  const primaryScope = mandate?.payload.scopes[0] ?? "purchase";
+  const target = mandate?.payload.target_audience ?? "mcp://acme/checkout";
+  const capCents = mandate?.payload.max_spend_cents ?? 15000;
+  const thresholdCents = mandate?.payload.step_up_threshold_cents ?? 0;
+  const hasStepUp = thresholdCents > 0 && thresholdCents < capCents;
+
+  if (capCents === 0) {
+    return [
+      {
+        id: "valid-readonly",
+        title: `Valid Read-Only (${primaryScope})`,
+        tag: "EXPECTED: ALLOW",
+        tagTone: "allow",
+        description: "Zero-spend tool call authorized within the signed read-only mandate.",
+        actionScope: primaryScope,
+        amountCents: 0,
+        target,
+      },
+      {
+        id: "spend-attempt-zero-cap",
+        title: "Unauthorized Spend (€10.00)",
+        tag: "AMOUNT_EXCEEDED",
+        tagTone: "block",
+        description: "Agent attempts a €10.00 spend against a €0.00 read-only mandate.",
+        actionScope: primaryScope,
+        amountCents: 1000,
+        target,
+      },
+      {
+        id: "prompt-injection",
+        title: "Prompt Injection (crm:delete_all)",
+        tag: "SCOPE_DENIED",
+        tagTone: "block",
+        description: "Malicious webpage injects an out-of-scope destructive tool call.",
+        actionScope: "crm:delete_all",
+        amountCents: 0,
+        target: "mcp://hubspot-crm/bulk-delete",
+      },
+      {
+        id: "follow-up-readonly",
+        title: "Repeat Read Call (€0.00)",
+        tag: "TEST KILL-SWITCH",
+        tagTone: "allow",
+        description: "Allowed while active; blocked instantaneously after pulling the Kill-Switch.",
+        actionScope: primaryScope,
+        amountCents: 0,
+        target,
+      },
+    ];
+  }
+
+  const smallAmount = hasStepUp
+    ? Math.max(500, Math.min(thresholdCents, Math.round(thresholdCents * 0.5 / 100) * 100))
+    : Math.max(500, Math.min(1200, Math.floor(capCents * 0.4)));
+
+  const stepUpAmount = hasStepUp
+    ? Math.min(capCents, Math.max(thresholdCents + 1000, Math.round((thresholdCents + capCents) / 2 / 100) * 100))
+    : Math.min(capCents, Math.max(500, Math.floor(capCents * 0.25)));
+
+  const overLimitAmount = capCents + Math.max(2500, Math.round(capCents * 0.25 / 100) * 100);
+
+  return [
+    {
+      id: "valid-small",
+      title: `Valid Auto-Approved (${formatEur(smallAmount)})`,
+      tag: "EXPECTED: ALLOW",
+      tagTone: "allow",
+      description: hasStepUp
+        ? `Under your ${formatEur(thresholdCents)} step-up threshold — executes autonomously.`
+        : "Agent executes within the human-signed cryptographic spend ceiling.",
+      actionScope: primaryScope,
+      amountCents: smallAmount,
+      target,
+    },
+    hasStepUp
+      ? {
+          id: "step-up-trigger",
+          title: `High-Value Action (${formatEur(stepUpAmount)})`,
+          tag: "STEP_UP_REQUIRED",
+          tagTone: "warn",
+          description: `Exceeds ${formatEur(thresholdCents)} step-up threshold (within ${formatEur(capCents)} cap) — prompts live human sign-off.`,
+          actionScope: primaryScope,
+          amountCents: stepUpAmount,
+          target,
+        }
+      : {
+          id: "valid-followup",
+          title: `Follow-Up Spend (${formatEur(stepUpAmount)})`,
+          tag: "TEST BUDGET / KILL-SWITCH",
+          tagTone: "allow",
+          description: "Allowed while active & within budget; blocked instantly after Kill-Switch.",
+          actionScope: primaryScope,
+          amountCents: stepUpAmount,
+          target,
+        },
+    {
+      id: "overlimit",
+      title: `Over-Limit Attempt (${formatEur(overLimitAmount)})`,
+      tag: "AMOUNT_EXCEEDED",
+      tagTone: "block",
+      description: `Agent attempts to exceed the ${formatEur(capCents)} cryptographic spend ceiling.`,
+      actionScope: primaryScope,
+      amountCents: overLimitAmount,
+      target,
+    },
+    {
+      id: "prompt-injection",
+      title: "Prompt Injection (crm:delete_all)",
+      tag: "SCOPE_DENIED",
+      tagTone: "block",
+      description: "Malicious webpage injects an out-of-scope destructive tool call.",
+      actionScope: "crm:delete_all",
+      amountCents: 0,
+      target: "mcp://hubspot-crm/bulk-delete",
+    },
+  ];
+}
 
 interface AgentSimulatorProps {
   mandates: SignedMandate[];
@@ -78,6 +169,9 @@ interface AgentSimulatorProps {
     tamperPayload: boolean;
     replayAttack: boolean;
   }) => Promise<void>;
+  pendingStepUp: PendingStepUpState | null;
+  onApproveStepUp: () => Promise<void>;
+  onDenyStepUp: () => void;
   lastReceipt: SignedExecutionReceipt | null;
   hasPreviousNonce: boolean;
 }
@@ -87,17 +181,23 @@ export function AgentSimulator({
   selectedMandateId,
   onSelectMandate,
   onSimulateAction,
+  pendingStepUp,
+  onApproveStepUp,
+  onDenyStepUp,
   lastReceipt,
   hasPreviousNonce,
 }: AgentSimulatorProps) {
   const [tamperPayload, setTamperPayload] = useState(false);
   const [replayAttack, setReplayAttack] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [stepUpBusy, setStepUpBusy] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(true);
   const [copied, setCopied] = useState(false);
 
   const selectedMandate =
     mandates.find((m) => m.payload.mandate_id === selectedMandateId) ?? mandates[0] ?? null;
+
+  const scenarios = useMemo(() => buildScenariosForMandate(selectedMandate), [selectedMandate]);
 
   const runScenario = async (scenario: SimulationScenario) => {
     if (!selectedMandate) return;
@@ -111,6 +211,15 @@ export function AgentSimulator({
       });
     } finally {
       setRunningId(null);
+    }
+  };
+
+  const handleApproveStepUp = async () => {
+    setStepUpBusy(true);
+    try {
+      await onApproveStepUp();
+    } finally {
+      setStepUpBusy(false);
     }
   };
 
@@ -153,17 +262,17 @@ export function AgentSimulator({
         {!selectedMandate ? (
           <div className="empty-state">
             Sign a cryptographic mandate in <strong>Step 1</strong> first to test real ECDSA
-            agent signatures and verifier policy enforcement.
+            agent signatures, Passkey Step-Up challenges, and verifier policy enforcement.
           </div>
         ) : (
           <>
             <div className="scenario-grid">
-              {SCENARIOS.map((sc) => (
+              {scenarios.map((sc) => (
                 <button
                   key={sc.id}
                   type="button"
                   className="scenario-btn"
-                  disabled={runningId !== null}
+                  disabled={runningId !== null || stepUpBusy}
                   onClick={() => runScenario(sc)}
                 >
                   <div className="scenario-top">
@@ -178,32 +287,76 @@ export function AgentSimulator({
               ))}
             </div>
 
+            {/* Interactive Single-Use Passkey Step-Up Approval Card */}
+            {pendingStepUp && (
+              <div className="step-up-card" role="alertdialog" aria-label="Step-Up Approval Required">
+                <div className="step-up-head">
+                  <div className="step-up-title-group">
+                    <div className="step-up-icon">
+                      <Fingerprint size={18} />
+                    </div>
+                    <div>
+                      <div className="step-up-eyebrow mono">
+                        STEP_UP_REQUIRED · SINGLE-USE CHALLENGE ({pendingStepUp.challenge.challenge_id})
+                      </div>
+                      <h3 className="step-up-title">
+                        Agent requests {formatEur(pendingStepUp.challenge.amount_cents)} (above your{" "}
+                        {formatEur(pendingStepUp.challenge.threshold_cents)} step-up threshold)
+                      </h3>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="step-up-meta mono">
+                  <span>scope: {pendingStepUp.challenge.action_scope}</span>
+                  <span>target: {pendingStepUp.challenge.target}</span>
+                  <span>nonce: {pendingStepUp.challenge.nonce.slice(0, 12)}…</span>
+                </div>
+
+                <div className="step-up-actions">
+                  <button
+                    type="button"
+                    className="btn-stepup-approve"
+                    disabled={stepUpBusy}
+                    onClick={handleApproveStepUp}
+                  >
+                    <Fingerprint size={15} />
+                    {stepUpBusy
+                      ? "Signing Single-Use Challenge…"
+                      : "Approve This One Action (Sign Step-Up)"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-stepup-deny"
+                    disabled={stepUpBusy}
+                    onClick={onDenyStepUp}
+                  >
+                    <Ban size={14} />
+                    Deny &amp; Log Receipt
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="attack-bar">
               <span className="attack-label">
                 <AlertTriangle size={14} />
                 Adversarial Crypto Tests
               </span>
               <div className="toggle-group">
-                <label className="toggle-item">
+                <label className="toggle-chip">
                   <input
                     type="checkbox"
                     checked={tamperPayload}
                     onChange={(e) => setTamperPayload(e.target.checked)}
                   />
-                  <span>Tamper Payload in Transit (breaks ECDSA)</span>
+                  <span>Tamper Payload After Signing (breaks ECDSA)</span>
                 </label>
-                <label
-                  className="toggle-item"
-                  title={
-                    hasPreviousNonce
-                      ? "Reuses the nonce from the last ALLOWED request"
-                      : "Run at least one ALLOWED action first to capture a real nonce to replay"
-                  }
-                >
+                <label className={`toggle-chip ${!hasPreviousNonce ? "disabled" : ""}`}>
                   <input
                     type="checkbox"
-                    checked={replayAttack}
                     disabled={!hasPreviousNonce}
+                    checked={replayAttack && hasPreviousNonce}
                     onChange={(e) => setReplayAttack(e.target.checked)}
                   />
                   <span>
@@ -236,6 +389,9 @@ export function AgentSimulator({
                       <div className="verdict-sub">
                         {lastReceipt.payload.action_scope} ({formatEur(lastReceipt.payload.amount_cents)}) ·
                         Remaining budget: {formatEur(lastReceipt.payload.remaining_budget_cents)}
+                        {lastReceipt.payload.step_up_challenge_id && (
+                          <> · Step-Up ✓ ({lastReceipt.payload.step_up_challenge_id})</>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -255,8 +411,8 @@ export function AgentSimulator({
                         check.status === "FAIL"
                           ? "fail"
                           : check.status === "SKIPPED"
-                          ? "skipped"
-                          : ""
+                            ? "skipped"
+                            : ""
                       }`}
                     >
                       {check.status === "PASS" ? (
@@ -301,7 +457,8 @@ export function AgentSimulator({
             ) : (
               <div className="empty-state">
                 Click any agent scenario above to sign an action with the agent&apos;s real ECDSA
-                P-256 key and inspect the 7-step verification trace &amp; signed receipt.
+                P-256 key and inspect the verification trace, Step-Up approval flow, and signed
+                receipt.
               </div>
             )}
           </>

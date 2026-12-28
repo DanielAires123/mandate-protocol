@@ -308,7 +308,7 @@ export function DelegationGraphTab({
         <div>
           <div className="hero-eyebrow">
             <GitBranch size={13} />
-            Cryptographic Attenuation &amp; Pairwise Privacy · v0.1.20
+            Cryptographic Attenuation &amp; Pairwise Privacy · v0.2.0
           </div>
           <h1>Live Agent Mesh Delegation DAG</h1>
           <p>

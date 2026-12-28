@@ -8,6 +8,8 @@ import type {
   SignedActionRequest,
   SignedExecutionReceipt,
   SignedMandate,
+  SignedStepUpApproval,
+  StepUpChallenge,
   VerificationStep,
 } from "../types/mandate";
 
@@ -223,6 +225,9 @@ export interface IssueMandateInput {
   agentName: string;
   scopes: MandateScope[];
   maxSpendCents: number;
+  stepUpThresholdCents?: number;
+  targetAudience?: string;
+  maxCalls?: number;
   ttlMinutes: number;
   authMethod: AuthMethod;
   humanKey: {
@@ -240,7 +245,7 @@ export async function issueSignedMandate(input: IssueMandateInput): Promise<Sign
   const expires = new Date(now.getTime() + input.ttlMinutes * 60 * 1000);
 
   const payload: MandatePayload = {
-    version: "0.1",
+    version: "0.2.0",
     mandate_id: randomId("mnd"),
     issuer_auth_method: input.authMethod,
     issuer_key_thumbprint: input.humanKey.thumbprint,
@@ -251,6 +256,11 @@ export async function issueSignedMandate(input: IssueMandateInput): Promise<Sign
     agent_public_jwk: agentKey.publicJwk,
     scopes: [...input.scopes],
     max_spend_cents: input.maxSpendCents,
+    ...(typeof input.stepUpThresholdCents === "number" && input.stepUpThresholdCents > 0
+      ? { step_up_threshold_cents: input.stepUpThresholdCents }
+      : {}),
+    ...(input.targetAudience ? { target_audience: input.targetAudience } : {}),
+    ...(typeof input.maxCalls === "number" && input.maxCalls > 0 ? { max_calls: input.maxCalls } : {}),
     currency: "EUR",
     issued_at: now.toISOString(),
     expires_at: expires.toISOString(),
@@ -330,9 +340,11 @@ export interface VerifierContext {
   };
   revokedMandateIds: Set<string>;
   seenNonces: Set<string>;
+  stepUpApproval?: SignedStepUpApproval | null;
+  usedStepUpChallengeIds?: Set<string>;
 }
 
-/** Edge Verifier Engine: validates all 7 real cryptographic & policy checks and signs an ExecutionReceipt. */
+/** Edge Verifier Engine: validates cryptographic & policy checks (including Passkey Step-Up) and signs an ExecutionReceipt. */
 export async function verifyAgentAction(
   mandate: SignedMandate,
   request: SignedActionRequest,
@@ -341,6 +353,8 @@ export async function verifyAgentAction(
   receipt: SignedExecutionReceipt;
   updatedSpentCents: number;
   consumedNonce: string | null;
+  stepUpChallenge?: StepUpChallenge;
+  consumedStepUpChallengeId?: string | null;
 }> {
   const totalStart = performance.now();
   const checks: VerificationStep[] = [];
@@ -558,11 +572,16 @@ export async function verifyAgentAction(
     }
   }
 
-  // 7. Spend Budget Check
+  // 7. Spend Budget Check & 8. Passkey Step-Up Threshold Check
   let updatedSpentCents = mandate.runtime.spent_cents;
+  let stepUpChallenge: StepUpChallenge | undefined;
+  let consumedStepUpChallengeId: string | null = null;
+  let projectedSpendReady = false;
+  let projectedSpent = mandate.runtime.spent_cents;
+
   if (decision === "ALLOWED") {
     const t7 = performance.now();
-    const projectedSpent = mandate.runtime.spent_cents + request.payload.amount_cents;
+    projectedSpent = mandate.runtime.spent_cents + request.payload.amount_cents;
     const d7 = performance.now() - t7;
     if (projectedSpent > mandate.payload.max_spend_cents) {
       const remaining = Math.max(0, mandate.payload.max_spend_cents - mandate.runtime.spent_cents);
@@ -574,15 +593,97 @@ export async function verifyAgentAction(
         d7
       );
     } else {
-      updatedSpentCents = projectedSpent;
-      const remainingAfter = mandate.payload.max_spend_cents - updatedSpentCents;
+      projectedSpendReady = true;
+      const remainingAfter = mandate.payload.max_spend_cents - projectedSpent;
       checks.push({
         id: "SPEND_BUDGET_CHECK",
         label: "Cumulative Spend Limit",
         status: "PASS",
-        detail: `Authorized €${(request.payload.amount_cents / 100).toFixed(2)} · €${(remainingAfter / 100).toFixed(2)} remaining of €${(mandate.payload.max_spend_cents / 100).toFixed(2)}`,
+        detail: `Within cap: €${(request.payload.amount_cents / 100).toFixed(2)} · €${(remainingAfter / 100).toFixed(2)} remaining of €${(mandate.payload.max_spend_cents / 100).toFixed(2)}`,
         duration_ms: Number(d7.toFixed(2)),
       });
+    }
+  }
+
+  // 8. Single-Use Human Step-Up Threshold Check
+  if (decision === "ALLOWED" && projectedSpendReady) {
+    const threshold = mandate.payload.step_up_threshold_cents ?? 0;
+    const t8 = performance.now();
+    if (threshold > 0 && request.payload.amount_cents > threshold) {
+      const approval = ctx.stepUpApproval;
+      const alreadyUsed =
+        approval && ctx.usedStepUpChallengeIds?.has(approval.challenge.challenge_id);
+      const matchesAction =
+        approval &&
+        approval.challenge.mandate_id === mandate.payload.mandate_id &&
+        approval.challenge.request_id === request.payload.request_id &&
+        approval.challenge.amount_cents === request.payload.amount_cents &&
+        approval.challenge.action_scope === request.payload.action_scope &&
+        Date.now() < Date.parse(approval.challenge.expires_at);
+
+      if (approval && !alreadyUsed && matchesAction) {
+        const stepUpSigOk = await verifyCanonicalPayload(
+          mandate.payload.issuer_public_jwk,
+          approval.challenge,
+          approval.human_signature
+        );
+        const d8 = performance.now() - t8;
+        if (stepUpSigOk) {
+          updatedSpentCents = projectedSpent;
+          consumedStepUpChallengeId = approval.challenge.challenge_id;
+          checks.push({
+            id: "STEP_UP_THRESHOLD_CHECK",
+            label: "Human Passkey Step-Up Approval",
+            status: "PASS",
+            detail: `Single-use challenge ${approval.challenge.challenge_id} signed by human key ${approval.human_key_thumbprint}`,
+            duration_ms: Number(d8.toFixed(2)),
+          });
+        } else {
+          fail(
+            "STEP_UP_THRESHOLD_CHECK",
+            "Human Passkey Step-Up Approval",
+            "Step-Up ECDSA P-256 signature failed verification against human issuer key.",
+            "STEP_UP_REQUIRED",
+            d8
+          );
+        }
+      } else {
+        const d8 = performance.now() - t8;
+        const now = new Date();
+        stepUpChallenge = {
+          challenge_id: randomId("stp"),
+          mandate_id: mandate.payload.mandate_id,
+          request_id: request.payload.request_id,
+          action_scope: request.payload.action_scope,
+          amount_cents: request.payload.amount_cents,
+          threshold_cents: threshold,
+          currency: "EUR",
+          target: request.payload.target,
+          description: request.payload.description,
+          nonce: randomNonce(),
+          issued_at: now.toISOString(),
+          expires_at: new Date(now.getTime() + 5 * 60 * 1000).toISOString(),
+        };
+        fail(
+          "STEP_UP_THRESHOLD_CHECK",
+          "Human Passkey Step-Up Approval",
+          `Amount €${(request.payload.amount_cents / 100).toFixed(2)} exceeds €${(threshold / 100).toFixed(2)} step-up threshold — awaiting single-use human signature (${stepUpChallenge.challenge_id}).`,
+          "STEP_UP_REQUIRED",
+          d8
+        );
+      }
+    } else {
+      updatedSpentCents = projectedSpent;
+      if (threshold > 0) {
+        const d8 = performance.now() - t8;
+        checks.push({
+          id: "STEP_UP_THRESHOLD_CHECK",
+          label: "Human Passkey Step-Up Approval",
+          status: "PASS",
+          detail: `€${(request.payload.amount_cents / 100).toFixed(2)} is within €${(threshold / 100).toFixed(2)} auto-approve threshold`,
+          duration_ms: Number(d8.toFixed(2)),
+        });
+      }
     }
   }
 
@@ -590,7 +691,7 @@ export async function verifyAgentAction(
   const remainingBudgetCents = Math.max(0, mandate.payload.max_spend_cents - updatedSpentCents);
 
   const receiptPayload: ExecutionReceiptPayload = {
-    version: "0.1",
+    version: "0.2.0",
     receipt_id: randomId("rcpt"),
     decision,
     reason_code: reasonCode,
@@ -602,6 +703,7 @@ export async function verifyAgentAction(
     currency: "EUR",
     remaining_budget_cents: remainingBudgetCents,
     request_nonce: request.payload.nonce,
+    ...(consumedStepUpChallengeId ? { step_up_challenge_id: consumedStepUpChallengeId } : {}),
     verified_at: new Date().toISOString(),
     total_duration_ms: totalDuration,
     checks,
@@ -627,6 +729,8 @@ export async function verifyAgentAction(
     },
     updatedSpentCents,
     consumedNonce: decision === "ALLOWED" ? request.payload.nonce : null,
+    ...(stepUpChallenge ? { stepUpChallenge } : {}),
+    consumedStepUpChallengeId,
   };
 }
 

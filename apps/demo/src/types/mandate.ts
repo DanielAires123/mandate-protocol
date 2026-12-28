@@ -1,4 +1,11 @@
-export type MandateScope = "purchase" | "crm:read" | "crm:write" | "email:draft";
+export type MandateScope =
+  | "purchase"
+  | "travel:book_flight"
+  | "payments:create"
+  | "infra:read_logs"
+  | "crm:read"
+  | "crm:write"
+  | "email:draft";
 
 export type AuthMethod = "ecdsa-p256-local" | "webauthn-passkey";
 
@@ -13,12 +20,13 @@ export type ReasonCode =
   | "MANDATE_EXPIRED"
   | "SCOPE_DENIED"
   | "AMOUNT_EXCEEDED"
+  | "STEP_UP_REQUIRED"
   | "ATTENUATION_VIOLATION"
   | "TARGET_DENIED"
   | "INTENT_HASH_MISMATCH";
 
 export interface MandatePayload {
-  version: "0.1" | "0.1.20";
+  version: "0.1" | "0.1.20" | "0.2.0";
   mandate_id: string;
   issuer_auth_method: AuthMethod;
   issuer_key_thumbprint: string;
@@ -29,6 +37,9 @@ export interface MandatePayload {
   agent_public_jwk: JsonWebKey;
   scopes: MandateScope[];
   max_spend_cents: number;
+  step_up_threshold_cents?: number;
+  target_audience?: string;
+  max_calls?: number;
   currency: "EUR";
   issued_at: string;
   expires_at: string;
@@ -54,7 +65,7 @@ export interface SignedMandate {
 
 /** Public-only shareable mandate snapshot (NEVER contains private keys or runtime state) */
 export interface PublicMandateSnapshot {
-  version: "0.1.20";
+  version: "0.1.20" | "0.2.0";
   kind: "mandate_snapshot";
   payload: MandatePayload;
   human_signature: string;
@@ -62,8 +73,30 @@ export interface PublicMandateSnapshot {
   shared_at: string;
 }
 
+export interface StepUpChallenge {
+  challenge_id: string;
+  mandate_id: string;
+  request_id: string;
+  action_scope: string;
+  amount_cents: number;
+  threshold_cents: number;
+  currency: "EUR";
+  target: string;
+  description: string;
+  nonce: string;
+  issued_at: string;
+  expires_at: string;
+}
+
+export interface SignedStepUpApproval {
+  challenge: StepUpChallenge;
+  human_key_thumbprint: string;
+  human_signature: string;
+  approved_at: string;
+}
+
 export interface SubMandatePayload {
-  version: "0.1.20";
+  version: "0.1.20" | "0.2.0";
   mandate_id: string;
   parent_mandate_id: string;
   depth: number;
@@ -128,7 +161,8 @@ export interface VerificationStep {
     | "REVOCATION_CHECK"
     | "TTL_EXPIRY_CHECK"
     | "SCOPE_POLICY_CHECK"
-    | "SPEND_BUDGET_CHECK";
+    | "SPEND_BUDGET_CHECK"
+    | "STEP_UP_THRESHOLD_CHECK";
   label: string;
   status: "PASS" | "FAIL" | "SKIPPED";
   detail: string;
@@ -136,7 +170,7 @@ export interface VerificationStep {
 }
 
 export interface ExecutionReceiptPayload {
-  version: "0.1" | "0.1.20";
+  version: "0.1" | "0.1.20" | "0.2.0";
   receipt_id: string;
   decision: "ALLOWED" | "BLOCKED";
   reason_code: ReasonCode;
@@ -150,6 +184,7 @@ export interface ExecutionReceiptPayload {
   remaining_budget_cents: number;
   request_nonce: string;
   pairwise_sub?: string;
+  step_up_challenge_id?: string;
   verified_at: string;
   total_duration_ms: number;
   checks: VerificationStep[];
