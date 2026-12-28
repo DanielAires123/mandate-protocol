@@ -4,8 +4,14 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import unittest
 from pathlib import Path
+
+# Allow discovery from the repository root (e.g. CI: python3 -m unittest discover -s packages/sdk-py/tests)
+_SDK_PY_ROOT = str(Path(__file__).resolve().parents[1])
+if _SDK_PY_ROOT not in sys.path:
+    sys.path.insert(0, _SDK_PY_ROOT)
 
 from mandate_protocol import (
     PAIRWISE_SUBJECT_PREFIX,
