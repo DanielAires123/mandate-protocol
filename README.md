@@ -1,19 +1,44 @@
-# Mandate Protocol
+# Mandate Protocol & Mandate Studio v0.1.20
 
-**Passkey-signed, revocable permissions for AI agents.**
+**Passkey-signed, revocable, attenuable permissions for AI agents.**
 
-Let a person approve exactly what an agent may do — which actions, up to what limit, until when — and let your MCP server or API verify that approval cryptographically before acting.
+Let a person approve exactly what an agent may do — which actions, on which targets, up to what budget, until when — and let your MCP server or API verify that approval cryptographically before acting. v0.1.20 extends this to **chains of agents**: an orchestrator can hand a strictly narrower mandate to a specialist sub-agent, and no descendant can ever escalate beyond what the human granted.
 
-[Read the spec](./spec/PROTOCOL_v0.1.md) · [Try the demo locally](./apps/demo/) · [Security model](./spec/THREAT_MODEL.md) · v0.1 draft
+[Specification](./spec/PROTOCOL_v0.1.md) · [Delegation chains & v0.1.20 extensions](./spec/DELEGATION_CHAINS.md) · [Architecture](./docs/ARCHITECTURE.md) · [Changelog](./CHANGELOG.md) · [Security model](./spec/THREAT_MODEL.md) · [Mandate Studio](./apps/demo/)
 
-- **Human approval with a passkey.** The consent surface shows scopes, limits and expiry; approval requires WebAuthn user verification (ECDSA P-256 / ES256).
-- **Bound to the agent.** Each mandate names the agent's Ed25519 public key, and the agent signs every request, so a stolen mandate token alone is useless.
-- **Enforced by the server.** Signature, trusted human key, audience, scope, amount, currency, allowed targets, call limits, expiry, replay nonce and revocation are checked before any side effect.
-- **Kill-switch.** Revoke one mandate by id; verification fails closed if revocation status cannot be checked.
-- **Signed receipts.** Each allow/deny decision can produce an Ed25519-signed execution receipt for audit and disputes.
-- **MCP-native transport.** Mandates travel in MCP `_meta` under the prefixed key `"protocol.mandate/authorization"` (see [spec §8.2](./spec/PROTOCOL_v0.1.md)).
+## What's new in v0.1.20
+
+- **Cryptographic sub-delegation chains.** Human → Orchestrator Agent A → Specialist Sub-Agent B → … Each `SignedSubMandate` is signed by the delegating agent's Ed25519 key and must be attenuated: scopes and targets are subsets, budget, call limits and expiry can only shrink, and policy can only tighten. Violations are rejected with `ATTENUATION_VIOLATION`; chains deeper than the bound are rejected with `DELEGATION_DEPTH_EXCEEDED`.
+- **Cascading kill-switch.** Revoking the human's root mandate (or any ancestor) blocks every descendant with `PARENT_MANDATE_REVOKED`.
+- **Pairwise privacy subjects.** `did:mandate:pwh:…` derives a deterministic, per-audience pseudonymous `sub`, so different merchants cannot correlate the same human.
+- **Prompt-injection policy firewall.** Optional `policy` claims: semantic `intentHash` bound to the human-approved action, UTC execution windows, step-up threshold requiring a fresh human ES256 `stepUpProof`, and allowed countries. Amounts can be exact decimal strings, compared as integer minor units.
+- **Hash-chained receipt ledger.** Every signed ALLOW/DENY receipt can be appended to an append-only `ReceiptLedger`; tampering breaks the chain. Export a Markdown + JSON compliance / chargeback bundle with chain head hash and Merkle root.
+- **`mandate` CLI.** Zero-dependency command line tool for keys, pairwise subjects, issuing, delegating, signing requests, verifying and inspecting.
+- **Mandate Studio.** Browser app with a live Delegation DAG, a Red Team Attack Lab, a Forensic Ledger, a wire inspector and URL-hash mandate sharing.
 
 > **v0.1 is a draft protocol, not a standard.** A passkey approval proves that someone who can unlock a registered authenticator approved the mandate; it is not proof of unique humanity, and it is not claimed to be legally equivalent to a qualified electronic signature. The packages are not yet published to npm — use them from this repository.
+
+## Mandate Studio
+
+Mandate Studio (`apps/demo/`) runs entirely in the browser with real WebCrypto (ECDSA P-256, Ed25519) and optional WebAuthn passkeys:
+
+| Tab | What it shows |
+|---|---|
+| **Mandate Studio** | Create, sign and inspect a human mandate; simulate agent requests; kill-switch vault |
+| **Delegation DAG** | Live graph of Human → Agent → Sub-Agent delegation, with each hop's attenuated scopes and budget |
+| **Red Team Lab** | Four live attacks — prompt injection, scope escalation, token replay, kill-switch — and the exact error code each one triggers |
+| **Forensic Ledger** | Hash-chained receipts, tamper detection (edit an entry and watch verification fail), compliance report export |
+| **2-Line MCP Guard** | Code for protecting an MCP tool with `withMandateGuard` |
+| **Architecture** | How consent, agent requests, verification and revocation fit together |
+
+A **Live Wire Inspector** drawer shows the MCP `_meta` / HTTP header traffic, and mandates can be shared as a URL hash snapshot.
+
+```bash
+cd apps/demo
+npm install
+npm run dev      # local dev server
+npm run build    # static build in apps/demo/dist
+```
 
 ## Quickstart: guard an MCP tool in 2 lines
 
@@ -26,15 +51,17 @@ npm test
 ```
 
 ```ts
-import { InMemoryMandateStore } from "@mandate-protocol/sdk";
+import { InMemoryMandateStore, ReceiptLedger } from "@mandate-protocol/sdk";
 import { withMandateGuard } from "@mandate-protocol/mcp-middleware"; // Line 1
 
 // Use a persistent store (KV, Redis, Postgres) in production.
 const store = new InMemoryMandateStore();
+const ledger = new ReceiptLedger();
 
 const createCharge = withMandateGuard( // Line 2
   async (args) => {
-    // Runs only if the mandate is valid, in scope, within limits and not revoked.
+    // Runs only if the mandate (or delegation chain) is valid, in scope, within limits,
+    // matches the approved intent, and is not revoked.
     return { content: [{ type: "text", text: `Charged ${args.amount} ${args.currency}` }] };
   },
   {
@@ -47,6 +74,7 @@ const createCharge = withMandateGuard( // Line 2
       "human:alice": "<alice-passkey-public-key>",
     },
     store,
+    ledger, // optional: append every signed receipt to the hash-chained ledger
     extractAmount: (args: { amount: number; currency: string }) => args.amount,
     extractCurrency: (args: { amount: number; currency: string }) => args.currency,
     returnMcpError: true, // return an MCP error result instead of throwing
@@ -54,34 +82,85 @@ const createCharge = withMandateGuard( // Line 2
 );
 
 // Register createCharge as your MCP tool handler.
-// The agent sends the mandate and its signed request in
+// The agent sends the mandate, its signed request and any sub-mandate chain in
 // params._meta["protocol.mandate/authorization"] of the tools/call request.
 ```
 
 ```ts
-// Kill-switch: revoke a mandate by its jti.
+// Kill-switch: revoke a mandate by its jti. Descendants of a revoked mandate are denied too.
 store.revoke(mandateJti, "revoked by user");
 ```
 
-On the client side, `encodeMcpMandateMeta(mandate, agentRequest)` from `@mandate-protocol/sdk` builds the `_meta` envelope. The legacy pre-release key `_meta.mandate` is still accepted on read; if both keys are present and differ, the request is rejected.
+On the client side, `encodeMcpMandateMeta(mandate, agentRequest, subMandates?)` from `@mandate-protocol/sdk` builds the `_meta` envelope. The legacy pre-release key `_meta.mandate` is still accepted on read; if both keys are present and differ, the request is rejected.
 
-The same package also ships HTTP middleware: `createFetchMandateMiddleware` (Cloudflare Workers, Next.js, Hono, Deno, Bun, Node 20+) and `createExpressMandateMiddleware` (Express/Connect).
+The same package also ships HTTP middleware: `createFetchMandateMiddleware` (Cloudflare Workers, Next.js, Hono, Deno, Bun, Node 20+) and `createExpressMandateMiddleware` (Express/Connect), both accepting the `X-Mandate-Chain` header.
+
+## Sub-delegation in a few lines
+
+```ts
+import { createMandate, signMandate, issueSubMandate, verifyDelegationChain } from "@mandate-protocol/sdk";
+
+// Human signs a root mandate for Orchestrator Agent A: EUR 500, flights and hotels.
+const root = await signMandate(createMandate({
+  iss: "https://consent.example", aud: "https://travel-api.example", sub,
+  humanPublicKey: human.publicKeyBase64Url, agentPublicKey: agentA.publicKeyBase64Url,
+  scopes: ["travel:book_flight", "travel:book_hotel"],
+  allowedTargets: ["mcp://travel/book_flight", "mcp://travel/book_hotel"],
+  maxAmountDecimal: "500.00", currency: "EUR",
+}), human.privateKey);
+
+// Agent A delegates a narrower mandate to Specialist B: EUR 150, flights only.
+const subB = await issueSubMandate({
+  parent: root, delegatePublicKey: agentB.publicKeyBase64Url,
+  scopes: ["travel:book_flight"], allowedTargets: ["mcp://travel/book_flight"],
+  maxAmountDecimal: "150.00",
+}, agentA.privateKey);
+
+const result = await verifyDelegationChain({
+  rootMandate: root, subMandates: [subB], agentRequest,
+  expectedAudience: "https://travel-api.example",
+  trustedHumanKeys: { [sub]: human.publicKeyBase64Url },
+  store,
+});
+```
+
+## Runnable examples
+
+Build the packages first (`cd packages && npm install && npm run build`), then from the repository root:
+
+```bash
+node examples/multi-agent-travel/run.mjs   # Human -> Agent A -> Sub-Agent B: allow, escalation, cascading revocation
+node examples/mcp-payment-guard/run.mjs    # MCP payment guard: pairwise sub, intentHash firewall, compliance export
+```
+
+## CLI
+
+```bash
+cd packages
+node cli/dist/cli.js --help
+node cli/dist/cli.js keygen --role human
+node cli/dist/cli.js inspect <file.json>
+```
 
 ## How it works
 
-1. **Consent & signing.** A consent surface (not the agent) shows the requested scopes, limits and expiry. The human approves with a passkey. The result is a Signed Mandate Token bound to the agent's public key.
-2. **Agent request.** For each action the agent signs a request (action, target, amount, nonce, mandate id) with its own Ed25519 key.
-3. **Verification.** The MCP server or API verifies the human signature against a trusted human key (pinned key or issuer-signed credential binding), checks audience, scope, constraints, expiry, replay and revocation, and returns a signed receipt.
-4. **Revocation.** The human can revoke a mandate; verifiers consult the revocation store and deny with `MANDATE_REVOKED`.
+1. **Consent & signing.** A consent surface (not the agent) shows the requested scopes, limits and expiry. The human approves with a passkey. The result is a Signed Mandate bound to the agent's public key, optionally using a pairwise `sub`.
+2. **Delegation (optional).** The agent signs attenuated sub-mandates for specialist sub-agents.
+3. **Agent request.** For each action the acting agent signs a request (action, target, amount, nonce, mandate id, optional intent hash) with its own Ed25519 key.
+4. **Verification.** The MCP server or API verifies the human signature against a trusted human key, the delegation chain and its attenuation, audience, scope, constraints, policy firewall, expiry, replay and revocation of every ancestor, and returns a signed receipt.
+5. **Audit.** Receipts are appended to a hash-chained ledger that can be exported as a compliance bundle.
+6. **Revocation.** The human can revoke a mandate; verifiers consult the revocation store and deny with `MANDATE_REVOKED` or `PARENT_MANDATE_REVOKED`.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| [`spec/`](./spec/) | [`PROTOCOL_v0.1.md`](./spec/PROTOCOL_v0.1.md), [`CRYPTO_SPEC.md`](./spec/CRYPTO_SPEC.md), [`THREAT_MODEL.md`](./spec/THREAT_MODEL.md), JSON Schemas (Draft 2020-12), test vectors, and a Portuguese security summary |
-| [`packages/`](./packages/) | TypeScript monorepo: [`sdk-ts`](./packages/sdk-ts/) (`@mandate-protocol/sdk`), [`mcp-middleware`](./packages/mcp-middleware/) (`@mandate-protocol/mcp-middleware`), [`verifier-api`](./packages/verifier-api/) (`@mandate-protocol/verifier-api`, Node + Cloudflare Workers) |
-| [`apps/demo/`](./apps/demo/) | Interactive React + Vite demo using real WebCrypto ECDSA P-256 and WebAuthn passkeys in the browser |
-| [`docs/`](./docs/) | [`DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md) for the demo UI |
+| [`spec/`](./spec/) | [`PROTOCOL_v0.1.md`](./spec/PROTOCOL_v0.1.md), [`DELEGATION_CHAINS.md`](./spec/DELEGATION_CHAINS.md), [`CRYPTO_SPEC.md`](./spec/CRYPTO_SPEC.md), [`THREAT_MODEL.md`](./spec/THREAT_MODEL.md), JSON Schemas (Draft 2020-12), test vectors, and a Portuguese security summary |
+| [`packages/`](./packages/) | TypeScript monorepo: [`sdk-ts`](./packages/sdk-ts/) (`@mandate-protocol/sdk`), [`mcp-middleware`](./packages/mcp-middleware/) (`@mandate-protocol/mcp-middleware`), [`verifier-api`](./packages/verifier-api/) (`@mandate-protocol/verifier-api`, Node + Cloudflare Workers), [`cli`](./packages/cli/) (`mandate`) |
+| [`apps/demo/`](./apps/demo/) | Mandate Studio: interactive React + Vite app |
+| [`examples/`](./examples/) | Runnable Node examples |
+| [`docs/`](./docs/) | [`ARCHITECTURE.md`](./docs/ARCHITECTURE.md), [`DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md) |
+| [`.github/workflows/`](./.github/workflows/) | CI and optional GitHub Pages deployment for Mandate Studio |
 
 ## Run the tests
 
@@ -92,21 +171,12 @@ npm run build
 npm test
 ```
 
-Spec test vectors and schema validation (Python 3, standard library only):
+Spec test vectors and schema validation (Python 3; vectors need the `cryptography` package, schemas need `jsonschema`):
 
 ```bash
 cd spec/test-vectors
 python3 validate_schemas.py
 python3 verify_vectors.py
-```
-
-## Run the demo locally
-
-```bash
-cd apps/demo
-npm install
-npm run dev      # local dev server
-npm run build    # static build in apps/demo/dist
 ```
 
 ## Run the verifier API
@@ -116,10 +186,14 @@ cd packages
 npm run start:verifier
 ```
 
-## Known limitations (v0.1)
+Endpoints include `POST /v1/verify`, `POST /v1/verify-chain`, `POST /v1/revoke`, `GET /v1/ledger`, `POST /v1/ledger/verify` and `GET /v1/receipts`.
 
+## Known limitations (v0.1.20)
+
+- **`intentHash` is asserted by the agent, not recomputed by the server.** The verifier checks that the signed request carries the same `intentHash` as the mandate policy. It does not recompute the hash from the tool arguments, so a compromised agent that reuses the approved `intentHash` while changing arguments is only caught by the other constraints (scope, target, amount, currency) unless the application adds its own argument checks.
 - The reference implementation and the draft spec still differ in some wire details (for example HTTP header names and the internal shape of the MCP `_meta` envelope, and numeric vs decimal-string amounts). See the "observed divergence" section of [`spec/THREAT_MODEL.md`](./spec/THREAT_MODEL.md).
-- `InMemoryMandateStore` is for development and tests; production deployments need a persistent, shared store for revocation, nonces and cumulative spend.
+- `InMemoryMandateStore` and `ReceiptLedger` are in-memory, for development and tests; production deployments need persistent, shared storage for revocation, nonces, cumulative spend and receipts.
+- Pairwise subjects prevent correlation by the `sub` value alone; other data in a request can still link activity.
 - This code has not undergone an independent security audit.
 
 ## License
