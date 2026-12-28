@@ -1,18 +1,24 @@
 import {
   InMemoryMandateStore,
   MANDATE_HEADERS,
+  ReceiptLedger,
   decodeMandateHeaders,
   encodeReceiptHeader,
   generateVerifierKeyPair,
   verifyAgentRequest,
+  verifyDelegationChain,
+  verifyLedger,
   type KeyPairBundle,
+  type ReceiptLedgerEntry,
   type SignedAgentRequest,
   type SignedMandate,
+  type SignedSubMandate,
   type WebAuthnVerifyOptions,
 } from "@mandate-protocol/sdk";
 
 export interface VerifierAppOptions {
   store?: InMemoryMandateStore;
+  ledger?: ReceiptLedger;
   verifierKeyPair?: KeyPairBundle;
   verifierId?: string;
   webauthnOptions?: WebAuthnVerifyOptions;
@@ -26,6 +32,8 @@ export interface VerifierAppOptions {
    * with AUDIENCE_MISMATCH. Never taken from the request body.
    */
   audience?: string;
+  /** Maximum permitted sub-delegation depth (default: 3) */
+  maxDelegationDepth?: number;
   /** Optional remote revocation checker */
   checkRemoteRevocation?: (url: string, jti: string) => Promise<boolean>;
   /** DANGEROUS: allow requests when revocation status cannot be determined (default false) */
@@ -35,6 +43,7 @@ export interface VerifierAppOptions {
 export interface VerifierApp {
   fetch: (request: Request) => Promise<Response>;
   store: InMemoryMandateStore;
+  ledger: ReceiptLedger;
   verifierId: string;
   getVerifierKeyPair: () => Promise<KeyPairBundle>;
 }
@@ -51,7 +60,7 @@ function jsonResponse(
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": corsOrigin,
       "access-control-allow-methods": "GET, POST, OPTIONS",
-      "access-control-allow-headers": "content-type, x-mandate, x-mandate-request",
+      "access-control-allow-headers": "content-type, x-mandate, x-mandate-request, x-mandate-chain",
       "access-control-expose-headers": "x-mandate-receipt",
       ...(extraHeaders ?? {}),
     },
@@ -64,6 +73,7 @@ function statusForDeny(errorCode?: string): number {
     case "UNTRUSTED_HUMAN_KEY":
     case "INVALID_HUMAN_SIGNATURE":
     case "INVALID_AGENT_SIGNATURE":
+    case "INVALID_DELEGATION_SIGNATURE":
     case "KEY_BINDING_MISMATCH":
     case "MANDATE_EXPIRED":
     case "MANDATE_NOT_YET_VALID":
@@ -84,7 +94,8 @@ function statusForDeny(errorCode?: string): number {
 
 export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp {
   const store = options.store ?? new InMemoryMandateStore();
-  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.1";
+  const ledger = options.ledger ?? new ReceiptLedger();
+  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.1.20";
   const corsOrigin = options.corsOrigin ?? "*";
 
   let keyPairPromise: Promise<KeyPairBundle> | null = options.verifierKeyPair
@@ -108,7 +119,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         headers: {
           "access-control-allow-origin": corsOrigin,
           "access-control-allow-methods": "GET, POST, OPTIONS",
-          "access-control-allow-headers": "content-type, x-mandate, x-mandate-request",
+          "access-control-allow-headers": "content-type, x-mandate, x-mandate-request, x-mandate-chain",
           "access-control-expose-headers": "x-mandate-receipt",
         },
       });
@@ -121,8 +132,11 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         {
           status: "ok",
           version: "0.1",
+          sdkVersion: "0.1.20",
           verifierId,
           verifierPublicKey: kp.publicKeyBase64Url,
+          ledgerSize: ledger.size(),
+          ledgerHeadHash: ledger.getHeadHash(),
         },
         200,
         corsOrigin,
@@ -135,10 +149,12 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
       let body: {
         mandate?: SignedMandate;
         agentRequest?: SignedAgentRequest;
+        subMandates?: SignedSubMandate[];
         expectedAction?: string;
         expectedTarget?: string;
         expectedAmount?: number;
         expectedCurrency?: string;
+        expectedCountry?: string;
       } = {};
 
       const contentType = request.headers.get("content-type") ?? "";
@@ -157,11 +173,14 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
       const fromHeaders = decodeMandateHeaders(request.headers);
       const mandate = body.mandate ?? fromHeaders?.mandate;
       const agentRequest = body.agentRequest ?? fromHeaders?.agentRequest;
+      const subMandates = body.subMandates ?? fromHeaders?.subMandates;
 
       // Trust anchors and audience come ONLY from server configuration, never from the caller.
       const result = await verifyAgentRequest({
         mandate,
         agentRequest,
+        ...(subMandates ? { subMandates } : {}),
+        ...(options.maxDelegationDepth !== undefined ? { maxDelegationDepth: options.maxDelegationDepth } : {}),
         store,
         ...(options.audience ? { expectedAudience: options.audience } : {}),
         ...(options.trustedHumanKeys ? { trustedHumanKeys: options.trustedHumanKeys } : {}),
@@ -174,6 +193,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         ...(body.expectedTarget ? { expectedTarget: body.expectedTarget } : {}),
         ...(body.expectedAmount !== undefined ? { expectedAmount: body.expectedAmount } : {}),
         ...(body.expectedCurrency ? { expectedCurrency: body.expectedCurrency } : {}),
+        ...(body.expectedCountry ? { expectedCountry: body.expectedCountry } : {}),
         ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
         verifierKeyPair: kp,
         verifierId,
@@ -181,6 +201,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
 
       if (result.receipt) {
         store.saveReceipt(result.receipt);
+        await ledger.append(result.receipt);
       }
 
       const extraHeaders: Record<string, string> = {};
@@ -190,6 +211,112 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
 
       const status = result.valid ? 200 : statusForDeny(result.errorCode);
       return jsonResponse(result, status, corsOrigin, extraHeaders);
+    }
+
+    // POST /v1/verify-chain
+    if (request.method === "POST" && pathname === "/v1/verify-chain") {
+      const kp = await getVerifierKeyPair();
+      let body: {
+        rootMandate?: SignedMandate;
+        mandate?: SignedMandate;
+        subMandates?: SignedSubMandate[];
+        agentRequest?: SignedAgentRequest;
+        expectedAction?: string;
+        expectedTarget?: string;
+        expectedAmount?: number;
+        expectedCurrency?: string;
+        expectedCountry?: string;
+      };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return jsonResponse(
+          { valid: false, decision: "DENY", errorCode: "MANDATE_MALFORMED", reason: "Invalid JSON body" },
+          400,
+          corsOrigin,
+        );
+      }
+
+      const fromHeaders = decodeMandateHeaders(request.headers);
+      const rootMandate = body.rootMandate ?? body.mandate ?? fromHeaders?.mandate;
+      const subMandates = body.subMandates ?? fromHeaders?.subMandates ?? [];
+      const agentRequest = body.agentRequest ?? fromHeaders?.agentRequest;
+
+      const result = await verifyDelegationChain({
+        rootMandate,
+        subMandates,
+        ...(agentRequest ? { agentRequest } : {}),
+        ...(options.maxDelegationDepth !== undefined ? { maxDelegationDepth: options.maxDelegationDepth } : {}),
+        store,
+        ...(options.audience ? { expectedAudience: options.audience } : {}),
+        ...(options.trustedHumanKeys ? { trustedHumanKeys: options.trustedHumanKeys } : {}),
+        ...(options.trustedIssuers ? { trustedIssuers: options.trustedIssuers } : {}),
+        ...(options.checkRemoteRevocation ? { checkRemoteRevocation: options.checkRemoteRevocation } : {}),
+        ...(options.allowRevocationFailOpen !== undefined
+          ? { allowRevocationFailOpen: options.allowRevocationFailOpen }
+          : {}),
+        ...(body.expectedAction ? { expectedAction: body.expectedAction } : {}),
+        ...(body.expectedTarget ? { expectedTarget: body.expectedTarget } : {}),
+        ...(body.expectedAmount !== undefined ? { expectedAmount: body.expectedAmount } : {}),
+        ...(body.expectedCurrency ? { expectedCurrency: body.expectedCurrency } : {}),
+        ...(body.expectedCountry ? { expectedCountry: body.expectedCountry } : {}),
+        ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
+        verifierKeyPair: kp,
+        verifierId,
+      });
+
+      if (result.receipt) {
+        store.saveReceipt(result.receipt);
+        await ledger.append(result.receipt);
+      }
+
+      const extraHeaders: Record<string, string> = {};
+      if (result.receipt) {
+        extraHeaders[MANDATE_HEADERS.RECEIPT] = encodeReceiptHeader(result.receipt);
+      }
+
+      const status = result.valid ? 200 : statusForDeny(result.errorCode);
+      return jsonResponse(result, status, corsOrigin, extraHeaders);
+    }
+
+    // POST /v1/ledger/verify
+    if (request.method === "POST" && pathname === "/v1/ledger/verify") {
+      let body: {
+        entries?: ReceiptLedgerEntry[];
+        verifySignatures?: boolean;
+        expectedVerifierPublicKey?: string;
+      } = {};
+      const contentType = request.headers.get("content-type") ?? "";
+      if (contentType.includes("application/json")) {
+        try {
+          body = (await request.json()) as typeof body;
+        } catch {
+          return jsonResponse({ valid: false, reason: "Invalid JSON body" }, 400, corsOrigin);
+        }
+      }
+
+      const entriesToVerify = body.entries ?? ledger.getEntries();
+      const verification = await verifyLedger(entriesToVerify, {
+        ...(body.verifySignatures !== undefined ? { verifySignatures: body.verifySignatures } : {}),
+        ...(body.expectedVerifierPublicKey !== undefined
+          ? { expectedVerifierPublicKey: body.expectedVerifierPublicKey }
+          : {}),
+      });
+      return jsonResponse(verification, verification.valid ? 200 : 422, corsOrigin);
+    }
+
+    // GET /v1/ledger
+    if (request.method === "GET" && pathname === "/v1/ledger") {
+      const entries = ledger.getEntries();
+      return jsonResponse(
+        {
+          count: entries.length,
+          headHash: ledger.getHeadHash(),
+          entries,
+        },
+        200,
+        corsOrigin,
+      );
     }
 
     // POST /v1/revoke
@@ -263,6 +390,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
   return {
     fetch,
     store,
+    ledger,
     verifierId,
     getVerifierKeyPair,
   };
