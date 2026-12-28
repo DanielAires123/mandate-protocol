@@ -1,7 +1,58 @@
 # Changelog
 
 All notable changes to Mandate Protocol and Mandate Studio are documented here.
-The wire protocol version stays `"0.1"` across the 0.1.x releases; the 0.1.x numbers are release milestones.
+The wire protocol version stays `"0.1"` across the 0.1.x and 0.2.0 releases; the release numbers are milestones.
+
+## [0.2.0] - 2026-12-28
+
+Mandate Protocol & Mandate Studio **v0.2.0**. The wire protocol version stays `"0.1"`, so v0.2.0 is backward compatible with v0.1.x mandates and all 17 v0.1 test vectors.
+
+### Closed limitations (from v0.1.20)
+
+- **Server-side `intentHash` recomputation from live arguments.** `verifyAgentRequest`, `verifyDelegationChain`, `withMandateGuard` (`extractIntentParams`) and Verifier API `POST /v1/verify` / `POST /v1/verify-chain` accept live server-observed arguments (`expectedIntentParams`), recompute `computeIntentHash()` on the server, and reject with `INTENT_HASH_MISMATCH` even when a compromised agent copies the approved `intentHash` while altering the arguments (for example the payment recipient).
+- **Persistent, crash-safe state stores.** `FileMandateStore` (atomic temp-file write + `fs.rename`) and `KvMandateStore` (Cloudflare Workers KV or any async KV adapter) keep revocations, used nonces and cumulative spend across restarts.
+- **Compact wire tokens and spec-aligned headers.** `encodeCompactMandateToken` / `encodeCompactAgentProof` produce `mp1.` tokens carried in HTTP `X-Mandate-Token` + `X-Mandate-Proof` and in MCP `_meta["protocol.mandate/authorization"]` as `{ token, proof }`. Structured JSON envelopes remain accepted.
+- **Key rotation and JWKS discovery.** `KeyRegistry` tracks `kid`-indexed active and retired verifier keys; the Verifier API publishes `GET /.well-known/mandate-jwks.json` (retired keys stay listed for historical audit) and adds `POST /v1/receipts/verify`, so keys can rotate without breaking verification of older receipts.
+
+### SDK (`@mandate-protocol/sdk`)
+
+- New modules `stores.ts`, `keys.ts`, `stepup.ts` and `describe.ts`.
+- **Single-use Step-Up challenges.** `createStepUpChallenge()` and `completeStepUpChallenge()` bind a human step-up approval to a challenge id, the agent request nonce, `mandateJti`, action, target and amount, with a short expiry (default 120 s). The policy firewall verifies challenge-bound `stepUpProof`s against the actual request.
+- **Plain-English translator.** `describeMandate()` turns any mandate or sub-mandate into a jargon-free sentence for consent screens, logs and audits.
+- **`MANDATE_PRESETS`.** Starter policies: `travelConcierge`, `shoppingAssistant`, `devopsReadOnly`, `treasuryHighSecurity`.
+- New unit and adversarial tests for argument tampering, stores, compact tokens, key rotation and Step-Up challenges.
+
+### MCP middleware (`@mandate-protocol/mcp-middleware`)
+
+- `withMandateGuard` gains `extractIntentParams` for live `intentHash` recomputation.
+- Accepts compact `{ token, proof }` MCP envelopes and compact HTTP headers alongside structured envelopes.
+
+### Verifier API (`@mandate-protocol/verifier-api`)
+
+- `expectedIntentParams` on `POST /v1/verify` and `POST /v1/verify-chain`.
+- `GET /.well-known/mandate-jwks.json` and `POST /v1/receipts/verify`.
+
+### CLI (`mandate`)
+
+- New `mandate describe <file>` command prints the plain-English summary of a mandate or sub-mandate (`--json` for structured output).
+
+### Mandate Studio (`apps/demo/`)
+
+- Live plain-English **"Digital Power of Attorney"** preview card that updates as the mandate is edited.
+- One-click policy presets.
+- Interactive **Passkey Step-Up approval** card in the agent simulator: approve or deny a high-value action, with the challenge id shown on the receipt.
+- Red Team Lab **Attack #5 — Argument-Tampering with Reused `intentHash`**, showing live server-side recomputation catching a silent recipient swap.
+- Cleaner onboarding copy and layout; version labels updated to v0.2.0.
+
+### Examples, spec and docs
+
+- `examples/mcp-payment-guard/run.mjs` now prints `describeMandate()` and demonstrates the reused-`intentHash` recipient swap being denied by `extractIntentParams`.
+- `spec/PROTOCOL_v0.1.md` section 14 (v0.2.0 extensions); `spec/THREAT_MODEL.md` section 8 updated with the resolved items.
+- README updated for v0.2.0, including the revised known limitations.
+
+### Verification
+
+- 72/72 package tests, 17/17 spec test vectors, Mandate Studio type-check and production build, both runnable examples exit 0.
 
 ## [v0.1.20] - 2026-12-28
 

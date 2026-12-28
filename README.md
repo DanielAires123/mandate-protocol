@@ -1,10 +1,25 @@
-# Mandate Protocol & Mandate Studio v0.1.20
+# Mandate Protocol & Mandate Studio v0.2.0
 
 **Passkey-signed, revocable, attenuable permissions for AI agents.**
+
+> **A digital power of attorney for AI assistants.** Instead of handing an AI your full login or card — or approving every click yourself — you sign a strict, tamper-proof permission slip with your passkey: *"This AI can spend up to €150 on flights until Friday, and nothing else."* Any service the AI talks to can check that permission without learning who you are, anything beyond it is blocked automatically, you keep an instant kill-switch, and both sides get a tamper-proof receipt of what you actually approved.
 
 Let a person approve exactly what an agent may do — which actions, on which targets, up to what budget, until when — and let your MCP server or API verify that approval cryptographically before acting. v0.1.20 extends this to **chains of agents**: an orchestrator can hand a strictly narrower mandate to a specialist sub-agent, and no descendant can ever escalate beyond what the human granted.
 
 [Specification](./spec/PROTOCOL_v0.1.md) · [Delegation chains & v0.1.20 extensions](./spec/DELEGATION_CHAINS.md) · [Architecture](./docs/ARCHITECTURE.md) · [Changelog](./CHANGELOG.md) · [Security model](./spec/THREAT_MODEL.md) · [Mandate Studio](./apps/demo/)
+
+## What's new in v0.2.0
+
+v0.2.0 closes the four main gaps listed for v0.1.20 and makes mandates easier to read, issue and approve:
+
+- **Live argument `intentHash` recomputation.** Verifiers can recompute the approved-intent hash from the arguments they are about to execute (`expectedIntentParams`, or `extractIntentParams` in `withMandateGuard`). A compromised agent that copies the approved `intentHash` while changing, say, the payment recipient is rejected with `INTENT_HASH_MISMATCH`.
+- **Persistent state stores.** `FileMandateStore` (atomic file writes) and `KvMandateStore` (Cloudflare Workers KV or any async KV adapter) keep revocations, nonces and cumulative spend across restarts.
+- **Compact `mp1.` wire tokens.** `encodeCompactMandateToken` / `encodeCompactAgentProof` produce compact tokens sent as HTTP `X-Mandate-Token` + `X-Mandate-Proof` or MCP `_meta["protocol.mandate/authorization"]` `{ token, proof }`, alongside the structured JSON envelopes.
+- **`KeyRegistry` + `/.well-known/mandate-jwks.json`.** `kid`-based verifier key rotation; retired keys stay published so old receipts remain verifiable via `POST /v1/receipts/verify`.
+- **Single-use `StepUpChallenge`.** `createStepUpChallenge()` / `completeStepUpChallenge()` bind a high-value human approval to one challenge, nonce, mandate, action, target and amount.
+- **`describeMandate` + `MANDATE_PRESETS`.** Plain-English summaries of any mandate, and starter policies (`travelConcierge`, `shoppingAssistant`, `devopsReadOnly`, `treasuryHighSecurity`).
+- **`mandate describe <file>`.** The CLI prints the plain-English summary of a mandate or sub-mandate.
+- **Mandate Studio.** A live plain-English "Digital Power of Attorney" card, one-click policy presets, an interactive Passkey Step-Up approval modal, and Red Team Attack #5 (argument tampering with a reused `intentHash`).
 
 ## What's new in v0.1.20
 
@@ -24,9 +39,9 @@ Mandate Studio (`apps/demo/`) runs entirely in the browser with real WebCrypto (
 
 | Tab | What it shows |
 |---|---|
-| **Mandate Studio** | Create, sign and inspect a human mandate; simulate agent requests; kill-switch vault |
+| **Mandate Studio** | Create, sign and inspect a human mandate with policy presets and a live plain-English "Digital Power of Attorney" preview; simulate agent requests, including an interactive Passkey Step-Up approval; kill-switch vault |
 | **Delegation DAG** | Live graph of Human → Agent → Sub-Agent delegation, with each hop's attenuated scopes and budget |
-| **Red Team Lab** | Four live attacks — prompt injection, scope escalation, token replay, kill-switch — and the exact error code each one triggers |
+| **Red Team Lab** | Five live attacks — prompt injection, scope escalation, token replay, kill-switch, and argument tampering with a reused `intentHash` (v0.2.0) — and the exact error code each one triggers |
 | **Forensic Ledger** | Hash-chained receipts, tamper detection (edit an entry and watch verification fail), compliance report export |
 | **2-Line MCP Guard** | Code for protecting an MCP tool with `withMandateGuard` |
 | **Architecture** | How consent, agent requests, verification and revocation fit together |
@@ -77,6 +92,8 @@ const createCharge = withMandateGuard( // Line 2
     ledger, // optional: append every signed receipt to the hash-chained ledger
     extractAmount: (args: { amount: number; currency: string }) => args.amount,
     extractCurrency: (args: { amount: number; currency: string }) => args.currency,
+    // v0.2.0: recompute policy.intentHash from the live tool arguments (optional)
+    extractIntentParams: (args: { amount: number; currency: string }) => args,
     returnMcpError: true, // return an MCP error result instead of throwing
   },
 );
@@ -130,7 +147,7 @@ Build the packages first (`cd packages && npm install && npm run build`), then f
 
 ```bash
 node examples/multi-agent-travel/run.mjs   # Human -> Agent A -> Sub-Agent B: allow, escalation, cascading revocation
-node examples/mcp-payment-guard/run.mjs    # MCP payment guard: pairwise sub, intentHash firewall, compliance export
+node examples/mcp-payment-guard/run.mjs    # MCP payment guard: pairwise sub, describeMandate, intentHash firewall + live recomputation, compliance export
 ```
 
 ## CLI
@@ -140,6 +157,7 @@ cd packages
 node cli/dist/cli.js --help
 node cli/dist/cli.js keygen --role human
 node cli/dist/cli.js inspect <file.json>
+node cli/dist/cli.js describe <mandate.json>   # plain-English summary
 ```
 
 ## How it works
@@ -186,13 +204,22 @@ cd packages
 npm run start:verifier
 ```
 
-Endpoints include `POST /v1/verify`, `POST /v1/verify-chain`, `POST /v1/revoke`, `GET /v1/ledger`, `POST /v1/ledger/verify` and `GET /v1/receipts`.
+Endpoints include `POST /v1/verify`, `POST /v1/verify-chain`, `POST /v1/revoke`, `GET /v1/ledger`, `POST /v1/ledger/verify`, `GET /v1/receipts`, `POST /v1/receipts/verify` and `GET /.well-known/mandate-jwks.json`.
 
-## Known limitations (v0.1.20)
+## Known limitations (v0.2.0)
 
-- **`intentHash` is asserted by the agent, not recomputed by the server.** The verifier checks that the signed request carries the same `intentHash` as the mandate policy. It does not recompute the hash from the tool arguments, so a compromised agent that reuses the approved `intentHash` while changing arguments is only caught by the other constraints (scope, target, amount, currency) unless the application adds its own argument checks.
-- The reference implementation and the draft spec still differ in some wire details (for example HTTP header names and the internal shape of the MCP `_meta` envelope, and numeric vs decimal-string amounts). See the "observed divergence" section of [`spec/THREAT_MODEL.md`](./spec/THREAT_MODEL.md).
-- `InMemoryMandateStore` and `ReceiptLedger` are in-memory, for development and tests; production deployments need persistent, shared storage for revocation, nonces, cumulative spend and receipts.
+**Resolved in v0.2.0** (open in v0.1.20):
+
+- ~~`intentHash` is asserted by the agent, not recomputed by the server.~~ Resolved: verifiers recompute `intentHash` from live arguments when given `expectedIntentParams` / `extractIntentParams`.
+- ~~State is in-memory only.~~ Resolved: `FileMandateStore` and `KvMandateStore` persist revocations, nonces and cumulative spend. (`ReceiptLedger` itself is still in-memory; persist exported bundles or supply your own storage.)
+- ~~Wire details diverge from the spec (header names, MCP `_meta` envelope shape).~~ Resolved: compact `mp1.` tokens, `X-Mandate-Token` / `X-Mandate-Proof` and `{ token, proof }` MCP envelopes are supported. RFC 9421 HTTP Message Signatures are still not implemented.
+- ~~No key rotation or key discovery.~~ Resolved: `KeyRegistry` with `kid`, `GET /.well-known/mandate-jwks.json` and `POST /v1/receipts/verify`.
+
+**Remaining:**
+
+- Live `intentHash` recomputation only happens when the application supplies the live arguments; without `expectedIntentParams` / `extractIntentParams`, the verifier still relies on the agent's declared `intentHash` plus the other constraints.
+- No federation of external hardware-attestation roots: there is no shared CA / trust list for authenticator attestation, so trust in human keys is configured per verifier (`trustedHumanKeys` or issuer-signed `humanCredentialBinding`).
+- Browser WebAuthn relying-party server integration (registration, challenge issuance and origin/RP ID policy as a hosted consent service) is not included; WebAuthn assertions can be verified with `webauthnOptions`, and raw ES256 human signatures remain supported for tests and non-browser consent surfaces.
 - Pairwise subjects prevent correlation by the `sub` value alone; other data in a request can still link activity.
 - This code has not undergone an independent security audit.
 
