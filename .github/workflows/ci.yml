@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build, test, vectors, demo, examples
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            packages/package-lock.json
+            apps/demo/package-lock.json
+
+      - name: Build and test packages
+        working-directory: packages
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify spec test vectors
+        working-directory: spec/test-vectors
+        run: |
+          python3 -m pip install --disable-pip-version-check cryptography
+          python3 verify_vectors.py
+
+      - name: Build Mandate Studio
+        working-directory: apps/demo
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run runnable examples
+        run: |
+          node examples/multi-agent-travel/run.mjs
+          node examples/mcp-payment-guard/run.mjs
