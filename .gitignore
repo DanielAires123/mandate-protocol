@@ -33,3 +33,5 @@ packages/sdk-py/dist/
 # TLA+ / TLC state directories
 spec/formal/states/
 *.st
+*_TTrace_*.tla
+*_TTrace_*.bin
