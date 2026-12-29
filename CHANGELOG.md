@@ -1,7 +1,35 @@
 # Changelog
 
 All notable changes to Mandate Protocol and Mandate Studio are documented here.
-The wire protocol version stays `"0.1"` across the 0.1.x, 0.2.0, 0.3.0, 0.4.0, and 0.5.0 releases; the release numbers are milestones.
+The wire protocol version stays `"0.1"` across the 0.1.x, 0.2.0, 0.3.0, 0.4.0, 0.5.0, and 0.6.0 releases; the release numbers are milestones.
+
+## [0.6.0] - 2026-12-29
+
+Mandate Protocol & Mandate Studio **v0.6.0** — a plain-language UX/UI redesign of Mandate Studio and Mandate Wallet, so that people outside cybersecurity and software development can understand what the product does, while every technical detail stays one tap away. Wire protocol version stays `"0.1"`; all 17 v0.1 test vectors remain unchanged and passing.
+
+### Mandate Studio (`apps/demo`)
+
+- **Plain-English Home screen** as the default tab: *"Let your AI assistant act for you — safely."*, a 3-step explainer, and clear calls to action (try a story, open the wallet, take the 1-minute tour).
+- **5 guided stories under "Try It"** (book a flight, scam blocked, emergency stop, Face ID check, helper AI), each running the real browser security engine and saving a tamper-proof receipt, with an optional *"What's happening under the hood"* panel.
+- **Simple / Expert mode:** Simple is the default; Expert reveals signatures, hashes, and protocol fields. `?mode=expert` opens the technical view directly.
+- **Two-tier navigation:** Home / Try It / My Wallet / Activity in the main menu, with the technical tools grouped under a **For developers** dropdown.
+- **Glossary:** `<Explain>` tap-to-explain popovers on technical terms plus a searchable glossary.
+- **First-visit guided tour**, a new **Activity** tab with a plain-English feed, and a light/dark theme toggle.
+- **Accessibility & mobile:** visible focus states, `aria-live` announcements, reduced-motion support, AA contrast, and no horizontal scrolling on phones.
+
+### Mandate Wallet (`apps/wallet`)
+
+- **Plain-language copy** throughout and **illustrated onboarding**.
+- **Home status line** (*"2 assistants active · €350 left · all safe"*) with a single primary button (*Give an assistant permission*).
+- **5-step create-pass wizard** ending in a plain-English review before approval.
+- **Bank-notification-style approval sheets** showing who, what, which store, budget left, and a plain-English reason when something is blocked.
+- **Glossary popovers**, a **Help/FAQ** screen, and a *"Show technical details by default"* setting.
+- **Accessibility fixes**; service worker cache bumped to `mandate-wallet-v0.6.0`.
+
+### Packaging
+
+- All `@mandate-protocol/*` npm packages (including `agent-adapters`), the Python `mandate-protocol` package, and the SDK ledger/verifier version constants bumped to `0.6.0`.
+- README refreshed with a "For everyone" section and v0.6.0 screenshots in `docs/screenshots/`.
 
 ## [0.5.0] - 2026-12-29
 

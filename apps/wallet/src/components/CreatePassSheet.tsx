@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
   Fingerprint,
   RefreshCw,
@@ -7,7 +9,13 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { describePassRule, describeScopeShort } from "../lib/describe";
+import {
+  describePassRule,
+  describeScopeHint,
+  describeScopeShort,
+  formatDurationWords,
+} from "../lib/describe";
+import { triggerHaptic } from "../lib/haptics";
 import type {
   AuthMode,
   BudgetSchedule,
@@ -16,6 +24,8 @@ import type {
   PassScope,
   PassTheme,
 } from "../lib/types";
+import { GlossaryPopover } from "./GlossaryPopover";
+import { SheetModal } from "./SheetModal";
 
 export interface CreatePassInput {
   agentName: string;
@@ -52,10 +62,10 @@ const PRESETS: Array<{
 }> = [
   {
     id: "travel",
-    label: "Travel AI",
-    sub: "€150 · 2 hours",
+    label: "Travel assistant",
+    sub: "€150 · 2 hours · Flights & hotels",
     data: {
-      agentName: "Travel Concierge AI",
+      agentName: "Travel assistant",
       theme: "travel",
       scopes: ["travel:book_flight", "purchase", "email:draft"],
       maxSpendCents: 15000,
@@ -63,15 +73,15 @@ const PRESETS: Array<{
       currency: "EUR",
       budgetSchedule: { kind: "one_time" },
       ttlMinutes: 120,
-      allowedStores: ["skyline-air.example", "eurostays.example"],
+      allowedStores: ["Iberia", "Ryanair"],
     },
   },
   {
     id: "shopping",
-    label: "Shopping",
-    sub: "€200/month",
+    label: "Shopping helper",
+    sub: "€200/month · Everyday items",
     data: {
-      agentName: "Everyday Shopper AI",
+      agentName: "Shopping helper",
       theme: "shopping",
       scopes: ["purchase"],
       maxSpendCents: 20000,
@@ -79,15 +89,15 @@ const PRESETS: Array<{
       currency: "EUR",
       budgetSchedule: { kind: "recurring_monthly", reset_day: 1 },
       ttlMinutes: 60 * 24 * 30,
-      allowedStores: ["freshmarket.example", "nordicgear.example"],
+      allowedStores: ["FreshMarket", "NordicGear"],
     },
   },
   {
     id: "readonly",
-    label: "Read-Only",
-    sub: "€0 · Safe",
+    label: "Inbox & research",
+    sub: "€0 · No spending allowed",
     data: {
-      agentName: "Inbox & Research AI",
+      agentName: "Inbox & research helper",
       theme: "readonly",
       scopes: ["email:draft", "crm:read"],
       maxSpendCents: 0,
@@ -99,103 +109,149 @@ const PRESETS: Array<{
   },
 ];
 
-const DURATION_OPTIONS = [
+const TTL_OPTIONS = [
   { label: "1 hour", minutes: 60 },
   { label: "2 hours", minutes: 120 },
   { label: "24 hours", minutes: 60 * 24 },
   { label: "30 days", minutes: 60 * 24 * 30 },
 ];
 
+const QUICK_AMOUNTS = [0, 50, 150, 200];
+
+const STEP_TITLES = [
+  "Who is this pass for?",
+  "What can it do?",
+  "How much can it spend?",
+  "For how long & which stores?",
+  "Review & approve",
+];
+
 export function CreatePassSheet({ authMode, onClose, onCreate }: CreatePassSheetProps) {
-  const [agentName, setAgentName] = useState("Travel Concierge AI");
+  const [step, setStep] = useState(0);
+  const [activePreset, setActivePreset] = useState<string>("travel");
+  const [agentName, setAgentName] = useState("Travel assistant");
   const [theme, setTheme] = useState<PassTheme>("travel");
-  const [scopes, setScopes] = useState<PassScope[]>(["travel:book_flight", "purchase"]);
-  const [spendStr, setSpendStr] = useState("150");
-  const [stepUpStr, setStepUpStr] = useState("80");
+  const [scopes, setScopes] = useState<PassScope[]>([
+    "travel:book_flight",
+    "purchase",
+    "email:draft",
+  ]);
+  const [maxSpend, setMaxSpend] = useState("150");
   const [currency, setCurrency] = useState<Currency>("EUR");
-  const [recurring, setRecurring] = useState(false);
+  const [recurringMonthly, setRecurringMonthly] = useState(false);
   const [resetDay, setResetDay] = useState(1);
   const [ttlMinutes, setTtlMinutes] = useState(120);
-  const [storesStr, setStoresStr] = useState("skyline-air.example, eurostays.example");
+  const [stepUp, setStepUp] = useState("80");
+  const [storesText, setStoresText] = useState("Iberia, Ryanair");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function applyPreset(preset: (typeof PRESETS)[number]) {
-    setAgentName(preset.data.agentName);
-    setTheme(preset.data.theme);
-    setScopes(preset.data.scopes);
-    setSpendStr(String(preset.data.maxSpendCents / 100));
-    setStepUpStr(
-      preset.data.stepUpThresholdCents ? String(preset.data.stepUpThresholdCents / 100) : ""
+  function applyPreset(presetId: string) {
+    const p = PRESETS.find((x) => x.id === presetId);
+    if (!p) return;
+    triggerHaptic("light");
+    setActivePreset(presetId);
+    setAgentName(p.data.agentName);
+    setTheme(p.data.theme);
+    setScopes([...p.data.scopes]);
+    setMaxSpend(String(Math.round(p.data.maxSpendCents / 100)));
+    setCurrency(p.data.currency);
+    setRecurringMonthly(p.data.budgetSchedule.kind === "recurring_monthly");
+    setResetDay(
+      p.data.budgetSchedule.kind === "recurring_monthly" ? p.data.budgetSchedule.reset_day : 1
     );
-    setCurrency(preset.data.currency);
-    if (preset.data.budgetSchedule.kind === "recurring_monthly") {
-      setRecurring(true);
-      setResetDay(preset.data.budgetSchedule.reset_day);
-    } else {
-      setRecurring(false);
-    }
-    setTtlMinutes(preset.data.ttlMinutes);
-    setStoresStr(preset.data.allowedStores.join(", "));
+    setTtlMinutes(p.data.ttlMinutes);
+    setStepUp(
+      p.data.stepUpThresholdCents ? String(Math.round(p.data.stepUpThresholdCents / 100)) : ""
+    );
+    setStoresText(p.data.allowedStores.join(", "));
   }
 
   function toggleScope(scope: PassScope) {
+    triggerHaptic("light");
+    setActivePreset("custom");
     setScopes((prev) =>
       prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]
     );
   }
 
-  const maxSpendCents = Math.max(0, Math.round((Number.parseFloat(spendStr) || 0) * 100));
-  const stepUpCents = stepUpStr.trim()
-    ? Math.max(0, Math.round((Number.parseFloat(stepUpStr) || 0) * 100))
-    : undefined;
-  const allowedStores = useMemo(
+  const parsedStores = useMemo(
     () =>
-      storesStr
+      storesText
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean),
-    [storesStr]
+    [storesText]
   );
 
-  const schedule: BudgetSchedule = recurring
-    ? { kind: "recurring_monthly", reset_day: resetDay }
+  const maxSpendCents = Math.max(0, Math.round((Number.parseFloat(maxSpend) || 0) * 100));
+  const stepUpCents =
+    stepUp.trim() === ""
+      ? undefined
+      : Math.max(0, Math.round((Number.parseFloat(stepUp) || 0) * 100));
+
+  const budgetSchedule: BudgetSchedule = recurringMonthly
+    ? { kind: "recurring_monthly", reset_day: Math.min(28, Math.max(1, resetDay)) }
     : { kind: "one_time" };
 
   const previewRule = useMemo(() => {
     const fakePayload: MandatePayload = {
-      version: "0.5.0",
+      version: "0.6.0",
       mandate_id: "preview",
       issuer_auth_method: authMode === "passkey" ? "webauthn-passkey" : "ecdsa-p256-local",
       issuer_key_thumbprint: "preview",
       issuer_public_jwk: {},
-      agent_name: agentName.trim() || "My AI Assistant",
+      agent_name: agentName.trim() || "Your assistant",
       agent_key_thumbprint: "preview",
       agent_public_jwk: {},
       scopes,
       max_spend_cents: maxSpendCents,
-      step_up_threshold_cents: stepUpCents,
+      step_up_threshold_cents:
+        stepUpCents && stepUpCents > 0 && stepUpCents < maxSpendCents ? stepUpCents : undefined,
       currency,
-      budget_schedule: schedule,
-      allowed_stores: allowedStores,
+      budget_schedule: budgetSchedule,
+      allowed_stores: parsedStores,
       issued_at: new Date().toISOString(),
       expires_at: new Date(Date.now() + ttlMinutes * 60_000).toISOString(),
       nonce: "preview",
     };
-    return describePassRule(fakePayload);
-  }, [agentName, authMode, scopes, maxSpendCents, stepUpCents, currency, schedule, allowedStores, ttlMinutes]);
+    return describePassRule(fakePayload, formatDurationWords(ttlMinutes));
+  }, [
+    agentName,
+    authMode,
+    budgetSchedule,
+    currency,
+    maxSpendCents,
+    parsedStores,
+    scopes,
+    stepUpCents,
+    ttlMinutes,
+  ]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function handleNext() {
+    setError(null);
+    if (step === 0 && !agentName.trim()) {
+      setError("Please give your assistant a name.");
+      return;
+    }
+    if (step === 1 && scopes.length === 0) {
+      setError("Pick at least one thing this assistant is allowed to do.");
+      return;
+    }
+    triggerHaptic("light");
+    setStep((s) => Math.min(STEP_TITLES.length - 1, s + 1));
+  }
+
+  async function handleConfirm() {
+    setError(null);
     if (!agentName.trim()) {
-      setError("Give your assistant a name.");
+      setError("Please give your assistant a name.");
       return;
     }
     if (scopes.length === 0) {
-      setError("Select at least one thing this assistant can do.");
+      setError("Pick at least one allowed action.");
       return;
     }
-    setError(null);
     setBusy(true);
     try {
       await onCreate({
@@ -203,241 +259,373 @@ export function CreatePassSheet({ authMode, onClose, onCreate }: CreatePassSheet
         theme,
         scopes,
         maxSpendCents,
-        stepUpThresholdCents: stepUpCents && stepUpCents > 0 ? stepUpCents : undefined,
+        stepUpThresholdCents:
+          stepUpCents && stepUpCents > 0 && stepUpCents < maxSpendCents
+            ? stepUpCents
+            : undefined,
         currency,
-        budgetSchedule: schedule,
-        ttlMinutes: recurring ? Math.max(ttlMinutes, 60 * 24 * 30) : ttlMinutes,
-        allowedStores,
+        budgetSchedule,
+        ttlMinutes,
+        allowedStores: parsedStores,
       });
+      triggerHaptic("success");
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not approve pass.");
+      triggerHaptic("warning");
+      setError(err instanceof Error ? err.message : "Could not create pass.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Create AI pass">
-      <div className="sheet-panel sheet-tall">
-        <div className="sheet-handle" />
-        <div className="sheet-header">
-          <div>
-            <h2 className="sheet-title">New AI Pass</h2>
-            <p className="sheet-sub">Set plain-English rules before signing</p>
+    <SheetModal label="Give an assistant permission" onClose={onClose} className="sheet-tall">
+      <div className="sheet-header">
+        <div>
+          <div className="wizard-step-kicker">
+            Step {step + 1} of {STEP_TITLES.length}
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={20} />
-          </button>
+          <h2 className="sheet-title">{STEP_TITLES[step]}</h2>
         </div>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <X size={20} />
+        </button>
+      </div>
 
-        <form className="sheet-scroll" onSubmit={handleSubmit}>
-          {/* Quick presets */}
-          <div className="preset-row">
-            {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`preset-pill ${theme === p.data.theme && agentName === p.data.agentName ? "active" : ""}`}
-                onClick={() => applyPreset(p)}
-              >
-                <span className="preset-title">{p.label}</span>
-                <span className="preset-sub">{p.sub}</span>
-              </button>
-            ))}
-          </div>
+      {/* Progress bar */}
+      <div className="wizard-progress" aria-hidden="true">
+        {STEP_TITLES.map((_, i) => (
+          <span key={i} className={`wizard-bar ${i <= step ? "filled" : ""}`} />
+        ))}
+      </div>
 
-          <label className="field-group">
-            <span className="field-label">Assistant name</span>
-            <input
-              type="text"
-              className="field-input"
-              value={agentName}
-              onChange={(e) => setAgentName(e.target.value)}
-              placeholder="e.g. Travel Concierge AI"
-              maxLength={48}
-            />
-          </label>
-
-          <div className="field-group">
-            <span className="field-label">Card style</span>
-            <div className="chip-row">
-              {(["travel", "shopping", "readonly", "custom"] as PassTheme[]).map((t) => (
+      <div className="wizard-body">
+        {step === 0 && (
+          <div className="wizard-step">
+            <p className="wizard-hint">
+              Start with a ready-made example, or type any assistant name you like.
+            </p>
+            <div className="preset-stack">
+              {PRESETS.map((p) => (
                 <button
-                  key={t}
+                  key={p.id}
                   type="button"
-                  className={`choice-chip ${theme === t ? "selected" : ""}`}
-                  onClick={() => setTheme(t)}
+                  className={`preset-choice ${activePreset === p.id ? "active" : ""}`}
+                  onClick={() => applyPreset(p.id)}
                 >
-                  {t === "travel"
-                    ? "Travel"
-                    : t === "shopping"
-                      ? "Shopping"
-                      : t === "readonly"
-                        ? "Read-only"
-                        : "Custom"}
+                  <div className="preset-choice-copy">
+                    <span className="preset-label">{p.label}</span>
+                    <span className="preset-sub">{p.sub}</span>
+                  </div>
+                  {activePreset === p.id && <Check size={18} aria-hidden="true" />}
                 </button>
               ))}
             </div>
-          </div>
 
-          <div className="field-group">
-            <span className="field-label">What it can do</span>
-            <div className="chip-row">
-              {ALL_SCOPES.map((sc) => {
-                const active = scopes.includes(sc);
+            <label className="field-block">
+              <span className="field-label">Assistant name</span>
+              <input
+                type="text"
+                className="field-input"
+                value={agentName}
+                onChange={(e) => {
+                  setAgentName(e.target.value);
+                  setActivePreset("custom");
+                }}
+                placeholder="e.g. Travel assistant"
+                maxLength={48}
+              />
+            </label>
+
+            <div className="field-block">
+              <span className="field-label">Pass colour</span>
+              <div className="chip-row">
+                {(["travel", "shopping", "readonly", "custom"] as PassTheme[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className={`choice-chip ${theme === t ? "active" : ""}`}
+                    onClick={() => setTheme(t)}
+                  >
+                    {t === "travel"
+                      ? "Ocean"
+                      : t === "shopping"
+                        ? "Teal"
+                        : t === "readonly"
+                          ? "Slate"
+                          : "Violet"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="wizard-step">
+            <p className="wizard-hint">
+              Choose only what this assistant needs. Everything else is blocked automatically.
+            </p>
+            <div className="scope-card-list">
+              {ALL_SCOPES.map((s) => {
+                const active = scopes.includes(s);
                 return (
                   <button
-                    key={sc}
+                    key={s}
                     type="button"
-                    className={`choice-chip ${active ? "selected" : ""}`}
-                    onClick={() => toggleScope(sc)}
+                    className={`scope-card ${active ? "active" : ""}`}
+                    aria-pressed={active}
+                    onClick={() => toggleScope(s)}
                   >
-                    {active && <Check size={13} />}
-                    <span>{describeScopeShort(sc)}</span>
+                    <div className="scope-card-check" aria-hidden="true">
+                      {active && <Check size={15} />}
+                    </div>
+                    <div className="scope-card-copy">
+                      <span className="scope-card-title">{describeScopeShort(s)}</span>
+                      <span className="scope-card-hint">{describeScopeHint(s)}</span>
+                    </div>
                   </button>
                 );
               })}
             </div>
           </div>
+        )}
 
-          <div className="field-grid-2">
-            <label className="field-group">
-              <span className="field-label">Spend limit</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="1"
-                className="field-input tabular"
-                value={spendStr}
-                onChange={(e) => setSpendStr(e.target.value)}
-              />
-            </label>
+        {step === 2 && (
+          <div className="wizard-step">
+            <p className="wizard-hint">
+              Set the maximum amount this assistant can spend. Pick €0 for read-only access.
+            </p>
 
-            <label className="field-group">
-              <span className="field-label">Currency</span>
-              <select
-                className="field-input"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value as Currency)}
-              >
-                <option value="EUR">EUR (€)</option>
-                <option value="USD">USD ($)</option>
-                <option value="GBP">GBP (£)</option>
-              </select>
-            </label>
-          </div>
-
-          {/* Recurring toggle */}
-          <div className="toggle-row">
-            <div className="toggle-copy">
-              <span className="field-label" style={{ marginBottom: 0 }}>
-                <RefreshCw size={13} style={{ display: "inline", marginRight: 5 }} />
-                Recurring monthly budget
-              </span>
-              <span className="field-hint">
-                Automatically resets every month (e.g. €200/month on the 1st)
-              </span>
+            <div className="chip-row">
+              {QUICK_AMOUNTS.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  className={`choice-chip ${Number(maxSpend) === amt ? "active" : ""}`}
+                  onClick={() => {
+                    triggerHaptic("light");
+                    setMaxSpend(String(amt));
+                  }}
+                >
+                  {currency === "USD" ? "$" : currency === "GBP" ? "£" : "€"}
+                  {amt}
+                </button>
+              ))}
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={recurring}
-              className={`switch ${recurring ? "on" : ""}`}
-              onClick={() => setRecurring((r) => !r)}
-            >
-              <span className="switch-thumb" />
-            </button>
-          </div>
 
-          {recurring ? (
-            <label className="field-group">
-              <span className="field-label">Resets on day of month</span>
-              <select
-                className="field-input"
-                value={resetDay}
-                onChange={(e) => setResetDay(Number(e.target.value))}
-              >
-                {[1, 5, 10, 15, 20, 25, 28].map((d) => (
-                  <option key={d} value={d}>
-                    Day {d} of each month
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <div className="field-group">
-              <span className="field-label">How long it lasts</span>
+            <div className="field-grid-2">
+              <label className="field-block">
+                <span className="field-label">Spending limit</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={10}
+                  className="field-input tabular"
+                  value={maxSpend}
+                  onChange={(e) => setMaxSpend(e.target.value)}
+                />
+              </label>
+
+              <label className="field-block">
+                <span className="field-label">Currency</span>
+                <select
+                  className="field-input"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as Currency)}
+                >
+                  <option value="EUR">EUR (€)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="GBP">GBP (£)</option>
+                </select>
+              </label>
+            </div>
+
+            {maxSpendCents > 0 && (
+              <>
+                <div className="toggle-card">
+                  <div className="toggle-copy">
+                    <span className="toggle-title">
+                      <RefreshCw size={15} aria-hidden="true" /> Reset limit every month
+                    </span>
+                    <span className="toggle-sub">
+                      Great for monthly budgets like €200/month on the 1st
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={recurringMonthly}
+                    aria-label="Reset limit every month"
+                    className={`switch-pill ${recurringMonthly ? "on" : ""}`}
+                    onClick={() => setRecurringMonthly((v) => !v)}
+                  >
+                    <span className="switch-knob" />
+                  </button>
+                </div>
+
+                {recurringMonthly && (
+                  <label className="field-block">
+                    <span className="field-label">Reset on day of month (1–28)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={28}
+                      className="field-input tabular"
+                      value={resetDay}
+                      onChange={(e) =>
+                        setResetDay(Math.min(28, Math.max(1, Number(e.target.value) || 1)))
+                      }
+                    />
+                  </label>
+                )}
+
+                <div className="field-block">
+                  <div className="field-label-row">
+                    <label htmlFor="stepup-input" className="field-label">
+                      Extra Face ID check above (optional)
+                    </label>
+                    <GlossaryPopover termKey="extraCheck" />
+                  </div>
+                  <input
+                    id="stepup-input"
+                    type="number"
+                    min={0}
+                    step={10}
+                    className="field-input tabular"
+                    value={stepUp}
+                    onChange={(e) => setStepUp(e.target.value)}
+                    placeholder="e.g. 80"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="wizard-step">
+            <div className="field-block">
+              <span className="field-label">How long should this pass last?</span>
+              <p className="wizard-hint">
+                After this time, the pass expires automatically.
+              </p>
               <div className="chip-row">
-                {DURATION_OPTIONS.map((opt) => (
+                {TTL_OPTIONS.map((opt) => (
                   <button
                     key={opt.minutes}
                     type="button"
-                    className={`choice-chip ${ttlMinutes === opt.minutes ? "selected" : ""}`}
-                    onClick={() => setTtlMinutes(opt.minutes)}
+                    className={`choice-chip ${ttlMinutes === opt.minutes ? "active" : ""}`}
+                    onClick={() => {
+                      triggerHaptic("light");
+                      setTtlMinutes(opt.minutes);
+                    }}
                   >
                     {opt.label}
                   </button>
                 ))}
               </div>
             </div>
-          )}
 
-          <label className="field-group">
-            <span className="field-label">Ask for Face ID above (optional)</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="1"
-              className="field-input tabular"
-              value={stepUpStr}
-              onChange={(e) => setStepUpStr(e.target.value)}
-              placeholder="e.g. 80"
-            />
-          </label>
-
-          <label className="field-group">
-            <span className="field-label">Allowed stores (comma-separated, optional)</span>
-            <input
-              type="text"
-              className="field-input"
-              value={storesStr}
-              onChange={(e) => setStoresStr(e.target.value)}
-              placeholder="Leave blank for any store"
-            />
-          </label>
-
-          {/* Plain-English preview */}
-          <div className="rule-preview-box">
-            <div className="rule-preview-label">
-              <ShieldCheck size={14} />
-              <span>Plain-English rule you are signing</span>
+            <div className="field-block">
+              <div className="field-label-row">
+                <label htmlFor="stores-input" className="field-label">
+                  Which stores are allowed? (optional)
+                </label>
+                <GlossaryPopover termKey="stores" />
+              </div>
+              <input
+                id="stores-input"
+                type="text"
+                className="field-input"
+                value={storesText}
+                onChange={(e) => setStoresText(e.target.value)}
+                placeholder="e.g. Iberia, Ryanair — or leave blank for any store"
+              />
+              <div className="chip-row">
+                <button
+                  type="button"
+                  className="choice-chip chip-sm"
+                  onClick={() => setStoresText("Iberia, Ryanair")}
+                >
+                  Iberia, Ryanair
+                </button>
+                <button
+                  type="button"
+                  className="choice-chip chip-sm"
+                  onClick={() => setStoresText("")}
+                >
+                  Any store
+                </button>
+              </div>
             </div>
-            <p className="rule-preview-text">{previewRule}</p>
           </div>
+        )}
 
-          {error && (
-            <div className="inline-alert alert-danger" role="alert">
-              <span>{error}</span>
+        {step === 4 && (
+          <div className="wizard-step">
+            <div className="review-summary-card">
+              <div className="review-summary-head">
+                <ShieldCheck size={20} aria-hidden="true" />
+                <span>Your plain-English rule</span>
+              </div>
+              <p className="review-summary-sentence">
+                “{previewRule} You can stop it anytime.”
+              </p>
+              <div className="review-summary-foot">
+                <Sparkles size={15} aria-hidden="true" />
+                <span>Stores only see an anonymous ID and this rule — never your card.</span>
+              </div>
             </div>
-          )}
-
-          <div className="sheet-sticky-cta">
-            <button type="submit" className="btn-primary btn-lg" disabled={busy}>
-              {authMode === "passkey" ? <Fingerprint size={20} /> : <Sparkles size={18} />}
-              <span>
-                {busy
-                  ? "Signing mandate…"
-                  : authMode === "passkey"
-                    ? "Approve with Passkey"
-                    : "Approve & Sign Pass"}
-              </span>
-            </button>
           </div>
-        </form>
+        )}
+
+        {error && (
+          <div className="inline-alert alert-danger" role="alert">
+            <span>{error}</span>
+          </div>
+        )}
       </div>
-    </div>
+
+      <div className="wizard-footer">
+        {step > 0 && (
+          <button
+            type="button"
+            className="btn-ghost btn-lg"
+            onClick={() => {
+              setError(null);
+              setStep((s) => Math.max(0, s - 1));
+            }}
+            disabled={busy}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+            <span>Back</span>
+          </button>
+        )}
+
+        {step < STEP_TITLES.length - 1 ? (
+          <button type="button" className="btn-primary btn-lg" onClick={handleNext}>
+            <span>Continue</span>
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn-primary btn-lg"
+            onClick={handleConfirm}
+            disabled={busy}
+          >
+            <Fingerprint size={20} aria-hidden="true" />
+            <span>
+              {busy
+                ? "Approving pass…"
+                : authMode === "passkey"
+                  ? "Approve with Face ID"
+                  : "Create this pass"}
+            </span>
+          </button>
+        )}
+      </div>
+    </SheetModal>
   );
 }

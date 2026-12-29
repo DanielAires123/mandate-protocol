@@ -255,7 +255,7 @@ export async function authenticateWithPasskey(
 
 export function buildPublicSnapshot(pass: WalletPass): PublicMandateSnapshot {
   return {
-    version: "0.5.0",
+    version: "0.6.0",
     kind: "mandate_snapshot",
     payload: pass.payload,
     human_signature: pass.human_signature,

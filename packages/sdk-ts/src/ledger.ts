@@ -6,7 +6,7 @@ import type { KvNamespaceLike } from "./stores.js";
 import type { SignedExecutionReceipt } from "./types.js";
 
 export const GENESIS_PREV_HASH = "0".repeat(64);
-export const LEDGER_PROTOCOL_VERSION = "0.5.0";
+export const LEDGER_PROTOCOL_VERSION = "0.6.0";
 
 export interface ReceiptLedgerEntry {
   index: number;
@@ -38,7 +38,7 @@ export interface ComplianceBundleMetadata {
   generatedBy?: string;
   caseReference?: string;
   notes?: string;
-  /** Protocol version recorded in the exported bundle (default: "0.5.0") */
+  /** Protocol version recorded in the exported bundle (default: "0.6.0") */
   protocolVersion?: string;
 }
 

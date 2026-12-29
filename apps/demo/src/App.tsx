@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Share2, Check, CheckCircle2, XCircle, X, Info } from "lucide-react";
-import { Header, type ActiveTab } from "./components/Header";
+import { Header, isDeveloperTab, type ActiveTab } from "./components/Header";
+import { HomeTab } from "./components/HomeTab";
+import { StoriesTab, type StoryId } from "./components/StoriesTab";
+import { ActivityTab } from "./components/ActivityTab";
+import { GlossaryModal } from "./components/GlossaryModal";
+import { GuidedTourModal } from "./components/GuidedTourModal";
+import { useUx } from "./context/UxContext";
 import { WalletViewTab } from "./components/WalletViewTab";
 import { MandateSigner } from "./components/MandateSigner";
 import {
@@ -59,7 +65,17 @@ import type {
 } from "./types/mandate";
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>("sandbox");
+  const { mode, setMode } = useUx();
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    if (typeof window === "undefined") return "home";
+    const tabParam = new URLSearchParams(window.location.search).get("tab") as ActiveTab | null;
+    const validTabs: ActiveTab[] = [
+      "home", "stories", "wallet", "activity", "sandbox", "merchant",
+      "delegation", "attack-lab", "ledger", "mcp-guard", "architecture",
+    ];
+    return tabParam && validTabs.includes(tabParam) ? tabParam : "home";
+  });
+  const [activeStoryId, setActiveStoryId] = useState<StoryId>("book-flight");
   const [humanKey, setHumanKey] = useState<KeyBundle | null>(null);
   const [verifierKey, setVerifierKey] = useState<KeyBundle | null>(null);
   const [mandates, setMandates] = useState<SignedMandate[]>([]);
@@ -177,6 +193,17 @@ export function App() {
     setSelectedMandateId(signed.payload.mandate_id);
     setPendingStepUp(null);
   };
+
+  const handleAddMandate = useCallback((signed: SignedMandate) => {
+    setMandates((prev) => [signed, ...prev]);
+    setSelectedMandateId(signed.payload.mandate_id);
+  }, []);
+
+  const handleStartStory = useCallback((storyId: StoryId) => {
+    setActiveStoryId(storyId);
+    setActiveTab("stories");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   const handleEnsureParentMandate = useCallback(async (): Promise<SignedMandate | null> => {
     if (!humanKey) return null;
@@ -506,6 +533,61 @@ export function App() {
       )}
 
       <main className="main-content">
+        {isDeveloperTab(activeTab) && mode === "simple" && (
+          <div className="ux-dev-banner" role="note">
+            <span>
+              <strong>Developer view:</strong> You’re looking at an advanced tool. Want full
+              protocol fields and live network packets visible?
+            </span>
+            <button
+              type="button"
+              className="ux-btn-secondary ux-btn-sm"
+              onClick={() => setMode("expert")}
+            >
+              Switch to Expert mode
+            </button>
+          </div>
+        )}
+
+        {activeTab === "home" && (
+          <HomeTab
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onStartStory={handleStartStory}
+            receiptCount={ledger.length}
+          />
+        )}
+
+        {activeTab === "stories" && (
+          <StoriesTab
+            initialStoryId={activeStoryId}
+            humanKey={humanKey}
+            verifierKey={verifierKey}
+            devicePasskey={devicePasskey}
+            revokedMandateIds={revokedIdsRef.current}
+            seenNonces={seenNoncesRef.current}
+            usedStepUpIds={usedStepUpIdsRef.current}
+            onAddMandate={handleAddMandate}
+            onRevokeMandate={handleRevokeMandate}
+            onRecordReceipt={recordReceiptToLedger}
+            onOpenActivity={() => {
+              setActiveTab("activity");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        )}
+
+        {activeTab === "activity" && (
+          <ActivityTab
+            ledger={ledger}
+            chainStatus={chainStatus}
+            onStartStory={() => handleStartStory("book-flight")}
+            onOpenForensicLedger={() => setActiveTab("ledger")}
+          />
+        )}
+
         {activeTab === "wallet" && (
           <WalletViewTab
             mandates={mandates}
@@ -552,7 +634,7 @@ export function App() {
             <div className="hero-strip">
               <div>
                 <div className="hero-eyebrow">
-                  Mandate Protocol v0.5.0 · Real Browser WebAuthn Passkeys, Recurring FX Budgets &amp; Merchant Dashboard
+                  Mandate Protocol v0.6.0 · Real Browser WebAuthn Passkeys, Recurring FX Budgets &amp; Merchant Dashboard
                 </div>
                 <h1>Cryptographic Human-to-Agent Delegation Studio</h1>
                 <p>
@@ -664,7 +746,16 @@ export function App() {
         {activeTab === "architecture" && <ArchitectureTab />}
       </main>
 
-      <WireInspectorDrawer packet={latestWirePacket} />
+      {(mode === "expert" || isDeveloperTab(activeTab)) && (
+        <WireInspectorDrawer packet={latestWirePacket} />
+      )}
+      <GlossaryModal />
+      <GuidedTourModal
+        onNavigate={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
     </div>
   );
 }

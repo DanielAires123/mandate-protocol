@@ -328,7 +328,7 @@ export function AttackLabTab({
   };
 
 
-  // Attack 5 (v0.2.0): Argument-Tampering with Reused intentHash
+  // Attack 5 (v0.6.0): Argument-Tampering with Reused intentHash
   const runArgTampering = async () => {
     if (!verifierKey) return;
     setBusyAttack("arg-tampering");
@@ -386,7 +386,7 @@ export function AttackLabTab({
 
       setActiveResult({
         attackId: "arg-tampering",
-        title: "Attack 5 · Argument-Tampering with Reused intentHash Blocked (v0.2.0)",
+        title: "Attack 5 · Argument-Tampering with Reused intentHash Blocked (v0.6.0)",
         attackPayloadLabel: "Compromised Agent Wire Request (Valid Header + Mutated Tool Args)",
         attackPayload: JSON.stringify(
           {
@@ -404,7 +404,7 @@ export function AttackLabTab({
         ),
         receipt: result.receipt,
         latencyMs,
-        note: "Closed v0.1.20 limitation: even though the compromised agent reused the exact valid intentHash header and signed with its genuine key, the v0.2.0 verifier ignores the client-supplied claim and recomputes SHA-256(canonical(liveArgs)) directly from incoming tool arguments — catching the silent recipient swap instantly.",
+        note: "Closed v0.1.20 limitation: even though the compromised agent reused the exact valid intentHash header and signed with its genuine key, the v0.6.0 verifier ignores the client-supplied claim and recomputes SHA-256(canonical(liveArgs)) directly from incoming tool arguments — catching the silent recipient swap instantly.",
         hashComparison: {
           approvedArgsJson: JSON.stringify(approvedArgs, null, 2),
           liveArgsJson: JSON.stringify(liveTamperedArgs, null, 2),
@@ -646,10 +646,10 @@ export function AttackLabTab({
           </div>
         </div>
 
-        {/* Attack 5 (v0.2.0) */}
+        {/* Attack 5 (v0.6.0) */}
         <div className="attack-card v020-card">
           <div className="attack-card-head">
-            <span className="attack-num">ATTACK 05 · v0.2.0</span>
+            <span className="attack-num">ATTACK 05 · v0.6.0</span>
             <span className="scenario-tag block">INTENT_HASH_MISMATCH</span>
           </div>
           <h3>Argument-Tampering (Reused intentHash)</h3>

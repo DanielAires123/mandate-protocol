@@ -33,7 +33,9 @@ import {
   signStepUpChallenge,
   type KeyBundle,
 } from "../crypto/studioCrypto";
-import { describeMandatePlainEnglish } from "../utils/describeMandate";
+import { describeMandateFriendly, describeMandatePlainEnglish } from "../utils/describeMandate";
+import { Explain } from "./Explain";
+import { useUx } from "../context/UxContext";
 import {
   convertCurrencyConservative,
   formatMoney,
@@ -319,6 +321,7 @@ export function WalletViewTab({
   devicePasskey,
   onDevicePasskeyChange,
 }: WalletViewTabProps) {
+  const { mode } = useUx();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [issuingPresetId, setIssuingPresetId] = useState<string | null>(null);
   const [showTechProof, setShowTechProof] = useState(false);
@@ -377,8 +380,13 @@ export function WalletViewTab({
   const passTheme = activeMandate ? getPassTheme(activeMandate) : "travel";
 
   const plainEnglishSummary = useMemo(
-    () => (activeMandate ? describeMandatePlainEnglish(activeMandate) : ""),
-    [activeMandate]
+    () =>
+      activeMandate
+        ? mode === "simple"
+          ? describeMandateFriendly(activeMandate)
+          : describeMandatePlainEnglish(activeMandate)
+        : "",
+    [activeMandate, mode]
   );
 
   const handleCreatePresetPass = async (preset: WalletPreset) => {
@@ -816,8 +824,8 @@ export function WalletViewTab({
           </div>
           <h1 className="wallet-title">Your AI Assistant Wallet</h1>
           <p className="wallet-subtitle">
-            Give your AI assistants strict, temporary spending passes — like Apple Pay with an
-            instant Kill-Switch. Zero tracking across stores, and every action leaves a tamper-proof
+            Give your AI assistants temporary <Explain term="permission-pass">permission passes</Explain> — like Apple Pay with an
+            instant <Explain term="kill-switch">emergency stop</Explain>. Zero tracking across stores, and every action leaves a tamper-proof
             receipt.
           </p>
         </div>

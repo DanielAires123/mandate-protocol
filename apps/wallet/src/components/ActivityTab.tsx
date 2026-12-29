@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -9,25 +9,44 @@ import {
 } from "lucide-react";
 import { verifyReceiptChain, type ChainVerificationResult } from "../lib/crypto";
 import { formatMoneyExact } from "../lib/describe";
+import { triggerHaptic } from "../lib/haptics";
 import type { ReceiptEntry } from "../lib/types";
+import { GlossaryPopover } from "./GlossaryPopover";
 
 interface ActivityTabProps {
   receipts: ReceiptEntry[];
+  showTechByDefault: boolean;
 }
 
-export function ActivityTab({ receipts }: ActivityTabProps) {
+export function ActivityTab({ receipts, showTechByDefault }: ActivityTabProps) {
   const [verification, setVerification] = useState<ChainVerificationResult | null>(null);
   const [verifying, setVerifying] = useState(false);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (showTechByDefault) {
+      const next: Record<string, boolean> = {};
+      for (const r of receipts) next[r.receipt_id] = true;
+      setExpandedIds(next);
+    } else {
+      setExpandedIds({});
+    }
+  }, [showTechByDefault, receipts]);
 
   async function handleVerify() {
+    triggerHaptic("light");
     setVerifying(true);
     try {
       const result = await verifyReceiptChain(receipts);
       setVerification(result);
+      triggerHaptic(result.valid ? "success" : "error");
     } finally {
       setVerifying(false);
     }
+  }
+
+  function toggleRow(id: string) {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
   const ordered = [...receipts].sort((a, b) => b.index - a.index);
@@ -37,7 +56,9 @@ export function ActivityTab({ receipts }: ActivityTabProps) {
       <div className="section-head">
         <div>
           <h2 className="section-title">Activity</h2>
-          <p className="section-sub">Tamper-proof SHA-256 receipt chain</p>
+          <p className="section-sub">
+            Tamper-proof history <GlossaryPopover termKey="history" />
+          </p>
         </div>
         <button
           type="button"
@@ -45,8 +66,8 @@ export function ActivityTab({ receipts }: ActivityTabProps) {
           onClick={handleVerify}
           disabled={verifying}
         >
-          <FileCheck2 size={14} />
-          <span>{verifying ? "Checking…" : "Verify receipts"}</span>
+          <FileCheck2 size={15} aria-hidden="true" />
+          <span>{verifying ? "Checking…" : "Check history"}</span>
         </button>
       </div>
 
@@ -55,31 +76,39 @@ export function ActivityTab({ receipts }: ActivityTabProps) {
           className={`verify-banner ${verification.valid ? "verify-ok" : "verify-bad"}`}
           role="status"
         >
-          {verification.valid ? <ShieldCheck size={18} /> : <ShieldAlert size={18} />}
+          {verification.valid ? (
+            <ShieldCheck size={20} aria-hidden="true" />
+          ) : (
+            <ShieldAlert size={20} aria-hidden="true" />
+          )}
           <div>
             <div className="verify-title">
-              {verification.valid ? "Receipt chain verified" : "Chain tampering detected"}
+              {verification.valid ? "Your history is intact" : "History check found a problem"}
             </div>
-            <p className="verify-msg">{verification.message}</p>
+            <p className="verify-msg">
+              {verification.valid
+                ? `All ${receipts.length} saved record${receipts.length === 1 ? "" : "s"} match with no tampering.`
+                : verification.message}
+            </p>
           </div>
         </div>
       )}
 
       {ordered.length === 0 ? (
         <div className="empty-card">
-          <div className="empty-icon">
-            <ShieldCheck size={24} />
+          <div className="empty-icon" aria-hidden="true">
+            <ShieldCheck size={26} />
           </div>
-          <h3>No receipts yet</h3>
+          <h3>No activity yet</h3>
           <p>
-            Every approved charge, blocked scam, and pass update leaves a hash-chained
-            receipt you can verify anytime.
+            Every approved purchase, blocked scam, and stopped pass is saved here in a
+            tamper-proof history you can check anytime.
           </p>
         </div>
       ) : (
         <div className="receipt-list">
           {ordered.map((r) => {
-            const isOpen = expandedId === r.receipt_id;
+            const isOpen = Boolean(expandedIds[r.receipt_id]);
             const isBroken = verification?.brokenIndices.includes(r.index) ?? false;
             const timeLabel = new Date(r.timestamp).toLocaleTimeString([], {
               hour: "2-digit",
@@ -95,11 +124,12 @@ export function ActivityTab({ receipts }: ActivityTabProps) {
                     className={`receipt-icon ${
                       r.decision === "ALLOW" ? "icon-ok" : "icon-danger"
                     }`}
+                    aria-hidden="true"
                   >
                     {r.decision === "ALLOW" ? (
-                      <CheckCircle2 size={17} />
+                      <CheckCircle2 size={18} />
                     ) : (
-                      <ShieldAlert size={17} />
+                      <ShieldAlert size={18} />
                     )}
                   </div>
                   <div className="receipt-copy">
@@ -111,15 +141,20 @@ export function ActivityTab({ receipts }: ActivityTabProps) {
                     </div>
                     <div className="receipt-detail">{r.detail}</div>
                     <div className="receipt-meta">
-                      <span>#{r.index}</span>
-                      <span>·</span>
+                      <span
+                        className={`receipt-verdict-pill ${
+                          r.decision === "ALLOW" ? "pill-ok" : "pill-deny"
+                        }`}
+                      >
+                        {r.decision === "ALLOW" ? "Allowed" : "Blocked"}
+                      </span>
                       <span>{r.agent_name}</span>
                       <span>·</span>
                       <span>{timeLabel}</span>
                       {r.step_up_used && (
                         <>
                           <span>·</span>
-                          <span className="stepup-tag">Passkey step-up</span>
+                          <span className="stepup-tag">Extra Face ID check</span>
                         </>
                       )}
                     </div>
@@ -129,10 +164,11 @@ export function ActivityTab({ receipts }: ActivityTabProps) {
                 <button
                   type="button"
                   className="tech-toggle"
-                  onClick={() => setExpandedId(isOpen ? null : r.receipt_id)}
+                  aria-expanded={isOpen}
+                  onClick={() => toggleRow(r.receipt_id)}
                 >
-                  <span>Technical details</span>
-                  {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  <span>{isOpen ? "Hide technical details" : "Show technical details"}</span>
+                  {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </button>
 
                 {isOpen && (

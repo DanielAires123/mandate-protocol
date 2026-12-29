@@ -308,7 +308,7 @@ export function DelegationGraphTab({
         <div>
           <div className="hero-eyebrow">
             <GitBranch size={13} />
-            Cryptographic Attenuation &amp; Pairwise Privacy · v0.2.0
+            Cryptographic Attenuation &amp; Pairwise Privacy · v0.6.0
           </div>
           <h1>Live Agent Mesh Delegation DAG</h1>
           <p>
@@ -481,7 +481,7 @@ export function DelegationGraphTab({
             >
               <rect x="605" y="42" width="170" height="126" rx="14" className="dag-node-box" />
               <text x="621" y="70" className="dag-node-kicker">DEPTH 1 · ATTENUATED</text>
-              <text x="621" y="94" className="dag-node-title">{subAgentName.slice(0, 17)}</text>
+              <text x="621" y="94" className="dag-node-title">{subAgentName.length > 15 ? subAgentName.slice(0, 14) + "…" : subAgentName}</text>
               <text x="621" y="116" className="dag-node-meta">
                 {activeSubMandate
                   ? `Cap ${formatEur(activeSubMandate.payload.max_spend_cents)}`

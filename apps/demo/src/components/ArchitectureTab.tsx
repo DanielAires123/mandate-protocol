@@ -121,7 +121,7 @@ export function ArchitectureTab() {
               <thead>
                 <tr>
                   <th>Capability</th>
-                  <th className="highlight-col">Mandate Protocol v0.1</th>
+                  <th className="highlight-col">Mandate Protocol v0.6</th>
                   <th>CAPTCHAs / Bot Auth</th>
                   <th>World ID (Orbs)</th>
                   <th>Single-Tenant CIAM (Auth0 / Descope)</th>

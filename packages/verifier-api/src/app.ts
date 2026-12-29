@@ -249,7 +249,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
     return timingSafeStringEqual(match[1], apiKey);
   };
   const keyRegistry = options.keyRegistry ?? new KeyRegistry();
-  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.5.0";
+  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.6.0";
   const webhookRegistry = options.webhookRegistry ?? new WebhookRegistry();
   const deliverWebhook: WebhookDeliverFn =
     options.deliverWebhook ??
@@ -312,7 +312,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         {
           status: "ok",
           version: "0.1",
-          sdkVersion: "0.5.0",
+          sdkVersion: "0.6.0",
           verifierId,
           verifierPublicKey: kp.publicKeyBase64Url,
           ledgerSize: ledger.size(),

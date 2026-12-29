@@ -44,7 +44,7 @@ export interface WebAuthnAssertionData {
 }
 
 export interface MandatePayload {
-  version: "0.5.0";
+  version: "0.5.0" | "0.6.0";
   mandate_id: string;
   issuer_auth_method: "webauthn-passkey" | "ecdsa-p256-local";
   issuer_key_thumbprint: string;
@@ -79,7 +79,7 @@ export interface WalletPass {
 }
 
 export interface PublicMandateSnapshot {
-  version: "0.5.0";
+  version: "0.5.0" | "0.6.0";
   kind: "mandate_snapshot";
   payload: MandatePayload;
   human_signature: string;
@@ -137,7 +137,7 @@ export interface ReceiptEntry {
 
 export interface PublicWalletBackup {
   format: "mandate-wallet-backup";
-  version: "0.5.0";
+  version: "0.5.0" | "0.6.0";
   exported_at: string;
   note: "Public wallet data and receipts only. Private signing keys never leave the device.";
   identity: WalletIdentity | null;

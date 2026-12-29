@@ -1,3 +1,4 @@
+import { useUx } from "../context/UxContext";
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -28,6 +29,7 @@ export function PasskeyStatusPanel({
   onPasskeyChange,
   compact = false,
 }: PasskeyStatusPanelProps) {
+  const { mode } = useUx();
   const [platformReady, setPlatformReady] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +87,7 @@ export function PasskeyStatusPanel({
               ) : (
                 <>
                   <KeyRound size={14} color="var(--accent-indigo-hover)" />
-                  <span>Device Passkey (WebAuthn ES256)</span>
+                  <span>{mode === "simple" ? "Face ID, Touch ID or Device PIN" : "Device Passkey (WebAuthn ES256)"}</span>
                 </>
               )}
             </div>
@@ -98,9 +100,13 @@ export function PasskeyStatusPanel({
               ) : !supported ? (
                 "WebAuthn unavailable in this browser context — simulated fallback available."
               ) : platformReady === false ? (
-                "No platform authenticator detected — you can still try registering a security key or use simulated approval."
+                mode === "simple"
+                  ? "Your browser doesn’t have Face ID/Touch ID turned on here — no problem, we’ll use a built-in demo approval instead."
+                  : "No platform authenticator detected — you can still try registering a security key or use simulated approval."
               ) : (
-                "Register Face ID / Touch ID / Windows Hello for real WebCrypto-verified step-up approvals."
+                mode === "simple"
+                  ? "Optional: connect your device’s Face ID, Touch ID, or PIN to approve big purchases for real."
+                  : "Register Face ID / Touch ID / Windows Hello for real WebCrypto-verified step-up approvals."
               )}
             </div>
           </div>
@@ -137,7 +143,7 @@ export function PasskeyStatusPanel({
               disabled={busy || !supported}
             >
               <Fingerprint size={14} />
-              {busy ? "Waiting for device prompt…" : "Register Passkey"}
+              {busy ? "Waiting for device prompt…" : mode === "simple" ? "Set up Face ID / PIN" : "Register Passkey"}
             </button>
           )}
         </div>

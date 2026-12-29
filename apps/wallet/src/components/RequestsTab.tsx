@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { evaluateRequestAgainstPass, formatMoneyExact } from "../lib/describe";
+import { triggerHaptic } from "../lib/haptics";
 import type { PendingRequest, WalletPass } from "../lib/types";
 
 interface RequestsTabProps {
@@ -31,6 +32,7 @@ export function RequestsTab({
   const resolved = requests.filter((r) => r.status !== "pending").slice(0, 8);
 
   async function triggerScenario(scenario: "normal" | "step_up" | "scam") {
+    triggerHaptic("light");
     setPickerOpen(false);
     await onSimulateDemo(scenario);
   }
@@ -40,7 +42,7 @@ export function RequestsTab({
       <div className="section-head">
         <div>
           <h2 className="section-title">Requests</h2>
-          <p className="section-sub">Review incoming AI actions before money moves</p>
+          <p className="section-sub">Check what your assistants want to buy</p>
         </div>
         <button
           type="button"
@@ -48,27 +50,27 @@ export function RequestsTab({
           onClick={() => setPickerOpen((o) => !o)}
           disabled={passes.length === 0}
         >
-          <Sparkles size={14} />
-          <span>Try a demo request</span>
+          <Sparkles size={15} aria-hidden="true" />
+          <span>Try an example</span>
         </button>
       </div>
 
       {pickerOpen && (
         <div className="demo-picker-card">
-          <div className="demo-picker-title">Choose a simulated AI request</div>
+          <div className="demo-picker-title">Pick an example to see how your wallet reacts</div>
           <button
             type="button"
             className="demo-option"
             onClick={() => triggerScenario("normal")}
           >
-            <div className="demo-icon icon-ok">
-              <Plane size={17} />
+            <div className="demo-icon icon-ok" aria-hidden="true">
+              <Plane size={18} />
             </div>
             <div className="demo-copy">
-              <div className="demo-name">Normal €65 flight booking</div>
-              <div className="demo-desc">skyline-air.example · Within your pass limit</div>
+              <div className="demo-name">Book a €65 flight</div>
+              <div className="demo-desc">Skyline Air · Fits inside your pass limit</div>
             </div>
-            <ChevronRight size={16} />
+            <ChevronRight size={17} aria-hidden="true" />
           </button>
 
           <button
@@ -76,14 +78,14 @@ export function RequestsTab({
             className="demo-option"
             onClick={() => triggerScenario("step_up")}
           >
-            <div className="demo-icon icon-warn">
-              <Fingerprint size={17} />
+            <div className="demo-icon icon-warn" aria-hidden="true">
+              <Fingerprint size={18} />
             </div>
             <div className="demo-copy">
-              <div className="demo-name">€110 step-up hotel booking</div>
-              <div className="demo-desc">eurostays.example · Triggers Face ID confirmation</div>
+              <div className="demo-name">€110 hotel — needs your OK</div>
+              <div className="demo-desc">EuroStays · Asks for an extra Face ID check</div>
             </div>
-            <ChevronRight size={16} />
+            <ChevronRight size={17} aria-hidden="true" />
           </button>
 
           <button
@@ -91,29 +93,39 @@ export function RequestsTab({
             className="demo-option"
             onClick={() => triggerScenario("scam")}
           >
-            <div className="demo-icon icon-danger">
-              <ShieldAlert size={17} />
+            <div className="demo-icon icon-danger" aria-hidden="true">
+              <ShieldAlert size={18} />
             </div>
             <div className="demo-copy">
-              <div className="demo-name">€9,999 scam wire attempt</div>
-              <div className="demo-desc">offshore-wire.example · Auto-blocked by policy</div>
+              <div className="demo-name">€9,999 fake wire scam</div>
+              <div className="demo-desc">Offshore Wire Express · Blocked automatically</div>
             </div>
-            <ChevronRight size={16} />
+            <ChevronRight size={17} aria-hidden="true" />
           </button>
         </div>
       )}
 
       {pending.length === 0 ? (
         <div className="empty-card">
-          <div className="empty-icon">
-            <Bell size={24} />
+          <div className="empty-icon" aria-hidden="true">
+            <Bell size={26} />
           </div>
-          <h3>No pending requests</h3>
+          <h3>All caught up</h3>
           <p>
             {passes.length === 0
-              ? "Create an AI pass first, then simulate or receive permission requests here."
-              : "Tap “Try a demo request” above to test normal approval, Face ID step-up, or scam blocking."}
+              ? "Give an assistant permission first, then try a sample request here."
+              : "Tap “Try an example” above to test a normal flight, an extra Face ID check, or an automatic scam block."}
           </p>
+          {passes.length > 0 && !pickerOpen && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setPickerOpen(true)}
+            >
+              <Sparkles size={17} aria-hidden="true" />
+              <span>Try an example</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="request-list">
@@ -140,22 +152,22 @@ export function RequestsTab({
                 <div className="req-footer">
                   {blocked ? (
                     <span className="req-tag tag-danger">
-                      <AlertTriangle size={12} />
-                      {ev ? ev.headline : "Blocked"}
+                      <AlertTriangle size={13} aria-hidden="true" />
+                      Blocked
                     </span>
                   ) : stepUp ? (
                     <span className="req-tag tag-warn">
-                      <Fingerprint size={12} />
-                      Step-up required
+                      <Fingerprint size={13} aria-hidden="true" />
+                      Needs your OK
                     </span>
                   ) : (
                     <span className="req-tag tag-ok">
-                      <CheckCircle2 size={12} />
-                      Ready to approve
+                      <CheckCircle2 size={13} aria-hidden="true" />
+                      Allowed
                     </span>
                   )}
                   <span className="req-cta">
-                    Review <ChevronRight size={14} />
+                    Open <ChevronRight size={15} aria-hidden="true" />
                   </span>
                 </div>
               </button>
@@ -166,7 +178,7 @@ export function RequestsTab({
 
       {resolved.length > 0 && (
         <div className="resolved-block">
-          <h3 className="sub-heading">Recently handled</h3>
+          <h3 className="sub-heading">Handled recently</h3>
           <div className="mini-list">
             {resolved.map((req) => (
               <div key={req.id} className="mini-row">
@@ -179,7 +191,7 @@ export function RequestsTab({
                 <span
                   className={`mini-pill ${req.status === "approved" ? "pill-ok" : "pill-deny"}`}
                 >
-                  {req.status === "approved" ? "Approved" : "Blocked"}
+                  {req.status === "approved" ? "Allowed" : "Blocked"}
                 </span>
               </div>
             ))}

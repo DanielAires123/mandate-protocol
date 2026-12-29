@@ -293,7 +293,7 @@ export function MerchantDashboardTab({
       <div className="hero-strip">
         <div>
           <div className="hero-eyebrow">
-            Mandate Protocol v0.5.0 · Merchant &amp; MCP Server Operator View
+            Mandate Protocol v0.6.0 · Merchant &amp; MCP Server Operator View
           </div>
           <h1>Merchant Dashboard</h1>
           <p>
