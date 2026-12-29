@@ -12,14 +12,23 @@ import {
   Terminal,
   Vault,
   FileText,
+  CalendarClock,
 } from "lucide-react";
-import type { AuthMethod, MandateScope, SignedMandate } from "../types/mandate";
+import type {
+  AuthMethod,
+  MandateScope,
+  RecurringPeriod,
+  SignedMandate,
+} from "../types/mandate";
+import { formatEur, type PasskeyRegistration } from "../crypto/mandateCrypto";
 import {
-  formatEur,
-  isWebAuthnAvailable,
-  registerWebAuthnPasskey,
-  type PasskeyRegistration,
-} from "../crypto/mandateCrypto";
+  approveWithDevicePasskey,
+  isWebAuthnSupported,
+  registerDevicePasskey,
+  type StoredPasskeyCredential,
+  type WebAuthnAssertionEnvelope,
+} from "../crypto/webauthnPasskey";
+import { buildRecurringBudget } from "../utils/budgetFx";
 import { describeMandatePlainEnglish } from "../utils/describeMandate";
 
 const ALL_SCOPES: { id: MandateScope; hint: string }[] = [
@@ -34,6 +43,13 @@ const ALL_SCOPES: { id: MandateScope; hint: string }[] = [
 
 const TTL_OPTIONS = [10, 15, 30, 60];
 
+const RECURRING_OPTIONS: { id: RecurringPeriod | null; label: string }[] = [
+  { id: null, label: "One-time" },
+  { id: "daily", label: "Daily" },
+  { id: "weekly", label: "Weekly" },
+  { id: "monthly", label: "Monthly (1st)" },
+];
+
 interface PolicyPreset {
   id: string;
   label: string;
@@ -45,7 +61,8 @@ interface PolicyPreset {
   stepUpThresholdEur: number;
   targetAudience: string;
   maxCalls: number;
-  icon: "plane" | "bag" | "terminal" | "vault";
+  recurringPeriod?: RecurringPeriod | null;
+  icon: "plane" | "bag" | "terminal" | "vault" | "calendar";
 }
 
 const POLICY_PRESETS: PolicyPreset[] = [
@@ -54,26 +71,28 @@ const POLICY_PRESETS: PolicyPreset[] = [
     label: "Travel Concierge",
     subtitle: "€150 cap · 60m · €75 step-up",
     agentName: "travel-concierge-mcp",
-    scopes: ["travel:book_flight"],
+    scopes: ["travel:book_flight", "purchase"],
     maxSpendEur: 150,
     ttlMinutes: 60,
     stepUpThresholdEur: 75,
     targetAudience: "mcp://acme/flights",
     maxCalls: 5,
+    recurringPeriod: null,
     icon: "plane",
   },
   {
-    id: "shopping-assistant",
-    label: "Shopping Assistant",
-    subtitle: "€80 cap · 30m · €40 step-up",
-    agentName: "shopping-assistant-v1",
-    scopes: ["purchase"],
-    maxSpendEur: 80,
-    ttlMinutes: 30,
-    stepUpThresholdEur: 40,
+    id: "monthly-budget",
+    label: "Monthly €200/mo",
+    subtitle: "€200/mo · resets 1st · €50 step-up",
+    agentName: "everyday-assistant-ai",
+    scopes: ["purchase", "payments:create"],
+    maxSpendEur: 200,
+    ttlMinutes: 60,
+    stepUpThresholdEur: 50,
     targetAudience: "mcp://acme/checkout",
-    maxCalls: 5,
-    icon: "bag",
+    maxCalls: 20,
+    recurringPeriod: "monthly",
+    icon: "calendar",
   },
   {
     id: "devops-readonly",
@@ -86,6 +105,7 @@ const POLICY_PRESETS: PolicyPreset[] = [
     stepUpThresholdEur: 0,
     targetAudience: "mcp://prod-cluster/logs",
     maxCalls: 25,
+    recurringPeriod: null,
     icon: "terminal",
   },
   {
@@ -99,6 +119,7 @@ const POLICY_PRESETS: PolicyPreset[] = [
     stepUpThresholdEur: 50,
     targetAudience: "mcp://acme/checkout",
     maxCalls: 3,
+    recurringPeriod: null,
     icon: "vault",
   },
 ];
@@ -107,6 +128,7 @@ function PresetIcon({ icon }: { icon: PolicyPreset["icon"] }) {
   if (icon === "plane") return <Plane size={13} />;
   if (icon === "bag") return <ShoppingBag size={13} />;
   if (icon === "terminal") return <Terminal size={13} />;
+  if (icon === "calendar") return <CalendarClock size={13} />;
   return <Vault size={13} />;
 }
 
@@ -119,29 +141,40 @@ interface MandateSignerProps {
     targetAudience?: string;
     maxCalls?: number;
     ttlMinutes: number;
+    recurringPeriod?: RecurringPeriod | null;
     authMethod: AuthMethod;
     passkey: PasskeyRegistration | null;
+    passkeyCredential?: StoredPasskeyCredential | null;
+    webauthnEnvelope?: WebAuthnAssertionEnvelope | null;
   }) => Promise<void>;
   latestMandate: SignedMandate | null;
   ready: boolean;
+  devicePasskey: StoredPasskeyCredential | null;
+  onDevicePasskeyChange: (cred: StoredPasskeyCredential | null) => void;
 }
 
-export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateSignerProps) {
+export function MandateSigner({
+  onIssueMandate,
+  latestMandate,
+  ready,
+  devicePasskey,
+  onDevicePasskeyChange,
+}: MandateSignerProps) {
   const [activePresetId, setActivePresetId] = useState<string | null>("travel-concierge");
   const [agentName, setAgentName] = useState("travel-concierge-mcp");
-  const [scopes, setScopes] = useState<MandateScope[]>(["travel:book_flight"]);
+  const [scopes, setScopes] = useState<MandateScope[]>(["travel:book_flight", "purchase"]);
   const [maxSpendEur, setMaxSpendEur] = useState(150);
-  const [stepUpThresholdEur, setStepUpThresholdEur] = useState(50);
+  const [stepUpThresholdEur, setStepUpThresholdEur] = useState(75);
   const [ttlMinutes, setTtlMinutes] = useState(60);
+  const [recurringPeriod, setRecurringPeriod] = useState<RecurringPeriod | null>(null);
   const [targetAudience, setTargetAudience] = useState("mcp://acme/flights");
   const [maxCalls, setMaxCalls] = useState(5);
   const [authMethod, setAuthMethod] = useState<AuthMethod>("ecdsa-p256-local");
-  const [passkey, setPasskey] = useState<PasskeyRegistration | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showRawMandate, setShowRawMandate] = useState(false);
 
-  const webAuthnSupported = isWebAuthnAvailable();
+  const webAuthnSupported = isWebAuthnSupported();
 
   const applyPreset = (preset: PolicyPreset) => {
     setActivePresetId(preset.id);
@@ -152,6 +185,7 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
     setStepUpThresholdEur(preset.stepUpThresholdEur);
     setTargetAudience(preset.targetAudience);
     setMaxCalls(preset.maxCalls);
+    setRecurringPeriod(preset.recurringPeriod ?? null);
     setErrorMsg(null);
   };
 
@@ -180,9 +214,10 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
     ttlMinutes,
     targetAudience,
     maxCalls,
+    recurringBudget: recurringPeriod ? buildRecurringBudget(recurringPeriod) : undefined,
   });
 
-  const handleSign = async () => {
+  const handleSign = async (forceSimulated = false) => {
     setErrorMsg(null);
     if (scopes.length === 0) {
       setErrorMsg("Select at least one allowed scope before signing.");
@@ -190,11 +225,30 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
     }
     setBusy(true);
     try {
-      let activePasskey = passkey;
-      if (authMethod === "webauthn-passkey" && !activePasskey) {
-        activePasskey = await registerWebAuthnPasskey("daniel@mandate-protocol.dev");
-        setPasskey(activePasskey);
+      let cred = devicePasskey;
+      let envelope: WebAuthnAssertionEnvelope | null = null;
+      const effectiveMethod: AuthMethod = forceSimulated ? "ecdsa-p256-local" : authMethod;
+
+      if (effectiveMethod === "webauthn-passkey") {
+        if (!cred) {
+          cred = await registerDevicePasskey("owner@mandate.studio");
+          onDevicePasskeyChange(cred);
+        }
+        const challengePayload = {
+          kind: "issue_mandate",
+          agent_name: agentName.trim() || "autonomous-agent-v1",
+          scopes: [...scopes].sort(),
+          max_spend_cents: Math.round(maxSpendEur * 100),
+          recurring_period: recurringPeriod,
+          ttl_minutes: ttlMinutes,
+          ts: Math.floor(Date.now() / 1000),
+        };
+        const res = await approveWithDevicePasskey(cred, challengePayload);
+        cred = res.updatedCredential;
+        envelope = res.envelope;
+        onDevicePasskeyChange(cred);
       }
+
       await onIssueMandate({
         agentName,
         scopes,
@@ -204,14 +258,17 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
         targetAudience,
         maxCalls,
         ttlMinutes,
-        authMethod,
-        passkey: activePasskey,
+        recurringPeriod,
+        authMethod: effectiveMethod,
+        passkey: null,
+        passkeyCredential: cred,
+        webauthnEnvelope: envelope,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to sign mandate.";
       setErrorMsg(
         authMethod === "webauthn-passkey"
-          ? `Passkey prompt did not complete (${msg}). You can retry or switch to 1-Click Local ECDSA P-256.`
+          ? `Passkey prompt did not complete (${msg}). Retry or use Simulated (no passkey on this device).`
           : msg
       );
     } finally {
@@ -332,6 +389,7 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
             <span>Max Spend Limit</span>
             <span className="budget-value tabular">
               {maxSpendEur === 0 ? "€0.00 (Read-Only)" : formatEur(Math.round(maxSpendEur * 100))}
+              {recurringPeriod ? ` / ${recurringPeriod === "monthly" ? "mo" : recurringPeriod === "weekly" ? "wk" : "day"}` : ""}
             </span>
           </div>
           <div className="budget-row">
@@ -345,6 +403,34 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
               value={maxSpendEur}
               onChange={(e) => handleMaxSpendChange(Number(e.target.value))}
             />
+          </div>
+        </div>
+
+        {/* Recurring Budget Cycle */}
+        <div className="field">
+          <div className="field-label">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <CalendarClock size={13} color="var(--accent-cyan)" />
+              Recurring Budget Cycle
+            </span>
+            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+              {recurringPeriod ? "auto-resets spend" : "single window"}
+            </span>
+          </div>
+          <div className="segmented">
+            {RECURRING_OPTIONS.map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                className={`seg-btn ${recurringPeriod === opt.id ? "active" : ""}`}
+                onClick={() => {
+                  setActivePresetId(null);
+                  setRecurringPeriod(opt.id);
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -387,26 +473,28 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
           </div>
         </div>
 
-        <div className="field">
-          <div className="field-label">
-            <span>Mandate TTL (Expiry)</span>
+        {!recurringPeriod && (
+          <div className="field">
+            <div className="field-label">
+              <span>Mandate TTL (Expiry)</span>
+            </div>
+            <div className="segmented">
+              {TTL_OPTIONS.map((mins) => (
+                <button
+                  key={mins}
+                  type="button"
+                  className={`seg-btn tabular ${ttlMinutes === mins ? "active" : ""}`}
+                  onClick={() => {
+                    setActivePresetId(null);
+                    setTtlMinutes(mins);
+                  }}
+                >
+                  {mins === 60 ? "1 hour" : `${mins} min`}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="segmented">
-            {TTL_OPTIONS.map((mins) => (
-              <button
-                key={mins}
-                type="button"
-                className={`seg-btn tabular ${ttlMinutes === mins ? "active" : ""}`}
-                onClick={() => {
-                  setActivePresetId(null);
-                  setTtlMinutes(mins);
-                }}
-              >
-                {mins === 60 ? "1 hour" : `${mins} min`}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
 
         <div className="field">
           <div className="field-label">
@@ -422,7 +510,7 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
               }}
             >
               <KeyRound size={13} />
-              Local ECDSA P-256
+              Simulated Local ECDSA
             </button>
             <button
               type="button"
@@ -433,33 +521,48 @@ export function MandateSigner({ onIssueMandate, latestMandate, ready }: MandateS
               }}
             >
               <Fingerprint size={13} />
-              WebAuthn Passkey
+              Real WebAuthn Passkey
             </button>
           </div>
           {authMethod === "webauthn-passkey" && (
             <div className="helper-note">
               {webAuthnSupported
-                ? passkey
-                  ? `Passkey registered (${passkey.credentialId.slice(0, 12)}…). Signing will trigger Touch ID / Face ID / Windows Hello.`
-                  : "Will register a local platform Passkey and sign the canonical mandate SHA-256 digest."
-                : "WebAuthn platform authenticator is unavailable in this browser context. Use Local ECDSA P-256."}
+                ? devicePasskey
+                  ? `Registered passkey on this device (${devicePasskey.credentialId.slice(0, 12)}… · signCount ${devicePasskey.signCount}). Signing triggers Face ID / Touch ID / Windows Hello and verifies in-browser.`
+                  : "Will register a real ES256 Passkey on this device and verify the assertion in-browser with WebCrypto."
+                : "WebAuthn is unavailable in this browser context. Use Simulated (no passkey on this device)."}
             </div>
           )}
         </div>
 
-        {errorMsg && <div className="error-note">{errorMsg}</div>}
+        {errorMsg && (
+          <div className="error-note">
+            <div>{errorMsg}</div>
+            {authMethod === "webauthn-passkey" && (
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ marginTop: 8, fontSize: 12 }}
+                onClick={() => void handleSign(true)}
+                disabled={busy}
+              >
+                Simulated (no passkey on this device)
+              </button>
+            )}
+          </div>
+        )}
 
         <button
           type="button"
           className="btn-primary"
           disabled={!ready || busy}
-          onClick={handleSign}
+          onClick={() => void handleSign(false)}
         >
           <ShieldPlus size={16} />
           {busy
-            ? "Signing with WebCrypto…"
+            ? "Waiting for cryptographic signature…"
             : authMethod === "webauthn-passkey"
-              ? "Sign Mandate with Passkey"
+              ? "Sign Mandate with Device Passkey"
               : "Sign Cryptographic Mandate"}
         </button>
 

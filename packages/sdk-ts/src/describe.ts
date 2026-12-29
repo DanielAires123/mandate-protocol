@@ -1,10 +1,53 @@
+import { parseRecurringBudgetAnchorDay } from "./policy.js";
 import type {
   MandatePayload,
   MandatePolicy,
+  RecurringBudget,
   SignedMandate,
   SignedSubMandate,
   SubMandatePayload,
 } from "./types.js";
+
+function formatOrdinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}
+
+function formatHumanCurrencyAmount(amountStr: string, currency: string): string {
+  const trimmed = amountStr.trim().replace(/\.0+$/, "").replace(/(\.\d*?[1-9])0+$/, "$1");
+  const ccy = currency.trim().toUpperCase();
+  if (ccy === "EUR") return `€${trimmed}`;
+  if (ccy === "USD") return "$" + trimmed;
+  if (ccy === "GBP") return `£${trimmed}`;
+  return `${trimmed} ${ccy}`;
+}
+
+function describeRecurringBudget(budget: RecurringBudget): string {
+  const amt = formatHumanCurrencyAmount(budget.amount, budget.currency);
+  if (budget.period === "month") {
+    let day = 1;
+    try {
+      day = parseRecurringBudgetAnchorDay(budget.anchor);
+    } catch {
+      day = 1;
+    }
+    return `up to ${amt} per month, resets on the ${formatOrdinal(day)}`;
+  }
+  if (budget.period === "week") {
+    return `up to ${amt} per week, resets on Mondays`;
+  }
+  return `up to ${amt} per day, resets daily at 00:00 UTC`;
+}
 
 function formatAmount(amount: number | undefined, decimal: string | undefined, currency?: string): string | null {
   let formatted: string | null = null;
@@ -103,6 +146,12 @@ export function describeMandate(
       if (vParts.length > 0) {
         clauses.push(`velocity limit: ${vParts.join(" / ")} per ${policy.velocity.windowSeconds}s`);
       }
+    }
+    if (policy.recurringBudget) {
+      clauses.push(describeRecurringBudget(policy.recurringBudget));
+    }
+    if (policy.fx?.allowedCurrencies && policy.fx.allowedCurrencies.length > 0) {
+      clauses.push(`FX allowed: ${policy.fx.allowedCurrencies.map((c) => c.toUpperCase()).join(", ")}`);
     }
   }
 

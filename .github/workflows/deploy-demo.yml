@@ -1,6 +1,6 @@
-name: Deploy Mandate Studio to GitHub Pages
+name: Deploy Mandate Studio & Wallet to GitHub Pages
 
-# Optional: deploys the static Mandate Studio build (apps/demo/dist) to GitHub Pages.
+# Deploys Mandate Studio at /mandate-protocol/ and Mandate Wallet PWA at /mandate-protocol/wallet/.
 # Requires Settings -> Pages -> Source: "GitHub Actions" on the repository.
 
 on:
@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "apps/demo/**"
+      - "apps/wallet/**"
       - ".github/workflows/deploy-demo.yml"
 
 permissions:
@@ -30,19 +31,42 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/demo/package-lock.json
+          cache-dependency-path: |
+            apps/demo/package-lock.json
+            apps/wallet/package-lock.json
 
       - name: Build Mandate Studio
         working-directory: apps/demo
+        env:
+          VITE_BASE: /mandate-protocol/
         run: |
           npm ci
+          npx tsc --noEmit
           npm run build
+
+      - name: Build Mandate Wallet PWA
+        working-directory: apps/wallet
+        env:
+          VITE_BASE: /mandate-protocol/wallet/
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+
+      - name: Assemble Pages site
+        run: |
+          rm -rf _site
+          mkdir -p _site/wallet
+          cp -r apps/demo/dist/* _site/
+          cp _site/index.html _site/404.html
+          cp -r apps/wallet/dist/* _site/wallet/
+          cp _site/wallet/index.html _site/wallet/404.html
 
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/demo/dist
+          path: _site
 
   deploy:
     needs: build

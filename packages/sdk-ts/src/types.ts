@@ -42,7 +42,11 @@ export type MandateErrorCode =
   /** M-of-N co-signed mandate did not meet required distinct trusted signer quorum */
   | "MULTISIG_QUORUM_NOT_MET"
   /** Request exceeded sliding-window velocity call or spend rate limit */
-  | "VELOCITY_LIMIT_EXCEEDED";
+  | "VELOCITY_LIMIT_EXCEEDED"
+  /** Request exceeded the mandate's recurring period budget (day/week/month) */
+  | "RECURRING_BUDGET_EXCEEDED"
+  /** Cross-currency request could not be converted (missing, expired, untrusted, or incomplete FX rate table) */
+  | "FX_RATE_UNAVAILABLE";
 
 export interface UtcHourWindow {
   /** Inclusive UTC start hour (0-23) */
@@ -67,6 +71,50 @@ export interface VelocityEvent {
   amount: number;
 }
 
+export type RecurringBudgetPeriod = "day" | "week" | "month";
+
+export interface RecurringBudget {
+  /** Exact decimal string cap per period (e.g. "200" or "200.00") */
+  amount: string;
+  /** ISO-4217 currency code for the recurring cap (e.g. "EUR", "USD") */
+  currency: string;
+  /** Calendar-aligned UTC reset period */
+  period: RecurringBudgetPeriod;
+  /** Optional anchor: ISO date ("YYYY-MM-DD") or day-of-month ("1".."31") for monthly resets (defaults to 1st) */
+  anchor?: string;
+  /** Timezone for calendar alignment (only "UTC" is supported in v0.5.0) */
+  timezone?: "UTC";
+}
+
+export interface FxPolicy {
+  /** Optional allowlist of ISO-4217 currency codes permitted for cross-currency requests */
+  allowedCurrencies?: string[];
+  /** Optional maximum age in seconds since FxRateTable.issuedAt */
+  maxRateAgeSeconds?: number;
+}
+
+export interface FxRateTablePayload {
+  /** Base ISO-4217 currency code (e.g. "EUR") */
+  base: string;
+  /** Decimal string exchange rates: 1 base = rates[CCY] units of CCY */
+  rates: Record<string, string>;
+  /** Unix timestamp (seconds) when the FX rate table was issued */
+  issuedAt: number;
+  /** Unix timestamp (seconds) after which the FX rate table MUST be rejected */
+  expiresAt: number;
+  /** Trusted FX issuer identifier */
+  issuer: string;
+  /** Key identifier for issuer key rotation */
+  kid: string;
+}
+
+export interface FxRateTable extends FxRateTablePayload {
+  /** Signing algorithm ("EdDSA" or "ES256") */
+  alg?: "ES256" | "EdDSA";
+  /** Base64url signature over canonicalize({ base, rates, issuedAt, expiresAt, issuer, kid }) */
+  signature: string;
+}
+
 export interface MandatePolicy {
   /** Canonical SHA-256 base64url digest of the human-approved semantic action intent */
   intentHash?: string;
@@ -78,6 +126,10 @@ export interface MandatePolicy {
   allowedCountries?: string[];
   /** Optional sliding-window velocity controls to stop runaway agent loops */
   velocity?: VelocityLimit;
+  /** Optional calendar-aligned UTC recurring spend budget (day/week/month) */
+  recurringBudget?: RecurringBudget;
+  /** Optional multi-currency FX conversion policy */
+  fx?: FxPolicy;
 }
 
 export interface StepUpProof {
@@ -332,6 +384,15 @@ export interface MandateStateStore {
   getVelocityEvents?(jti: string, sinceTimestamp: number): Promise<VelocityEvent[]> | VelocityEvent[];
   /** Optional sliding-window velocity event writer */
   recordVelocityEvent?(jti: string, event: VelocityEvent, pruneBeforeTimestamp?: number): Promise<void> | void;
+  /** Optional per-period recurring budget usage reader */
+  getPeriodUsage?(jti: string, periodKey: string): Promise<MandateUsage> | MandateUsage;
+  /** Optional per-period recurring budget usage writer */
+  recordPeriodUsage?(
+    jti: string,
+    periodKey: string,
+    amountDelta: number,
+    callsDelta: number,
+  ): Promise<MandateUsage> | MandateUsage;
 }
 
 export interface KeyPairBundle {
@@ -406,6 +467,13 @@ export interface VerifyAgentRequestOptions {
   verifierKeyPair?: Pick<KeyPairBundle, "privateKey" | "publicKeyBase64Url">;
   /** Identifier of the verifier issuing the receipt */
   verifierId?: string;
+  /** Optional signed FX rate table for cross-currency mandate limits */
+  fxRateTable?: FxRateTable;
+  /**
+   * Trusted FX issuers: maps FX issuer -> public key (base64url SPKI or PEM),
+   * or FX issuer -> { [kid]: publicKey }.
+   */
+  trustedFxIssuers?: Record<string, string | Record<string, string>>;
 }
 
 export interface VerifyAgentRequestResult {

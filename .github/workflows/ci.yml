@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    name: Build, test, vectors, demo, examples
+    name: Build, test, vectors, apps, examples
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,8 +23,9 @@ jobs:
           cache-dependency-path: |
             packages/package-lock.json
             apps/demo/package-lock.json
+            apps/wallet/package-lock.json
 
-      - name: Build and test packages
+      - name: Build and test TypeScript packages (incl. adapters & fuzz)
         working-directory: packages
         run: |
           npm ci
@@ -35,25 +36,74 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Test Python SDK
+      - name: Test Python SDK & adapters
         run: |
           python3 -m pip install --disable-pip-version-check cryptography
           python3 -m unittest discover -s packages/sdk-py/tests -v
 
       - name: Verify spec test vectors
         working-directory: spec/test-vectors
-        run: |
-          python3 -m pip install --disable-pip-version-check cryptography
-          python3 verify_vectors.py
+        run: python3 verify_vectors.py
 
-      - name: Build Mandate Studio
+      - name: Typecheck and build Mandate Studio
         working-directory: apps/demo
+        env:
+          VITE_BASE: /mandate-protocol/
         run: |
           npm ci
+          npx tsc --noEmit
           npm run build
 
-      - name: Run runnable examples
+      - name: Typecheck and build Mandate Wallet PWA
+        working-directory: apps/wallet
+        env:
+          VITE_BASE: /mandate-protocol/wallet/
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+
+      - name: Run all runnable examples
         run: |
           node examples/multi-agent-travel/run.mjs
           node examples/mcp-payment-guard/run.mjs
           node examples/corporate-multisig/run.mjs
+          node examples/agent-adapters/openai-style.mjs
+          node examples/agent-adapters/anthropic-style.mjs
+          node examples/agent-adapters/mcp-server.mjs
+          python3 examples/agent-adapters/python_fastmcp_style.py
+
+  formal:
+    name: Formal verification (TLA+ / TLC)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download pinned tla2tools.jar
+        run: |
+          mkdir -p /tmp/tla-tools
+          curl -fsSL -o /tmp/tla-tools/tla2tools.jar             https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+
+      - name: Check sound delegation & revocation model (MandateDelegation.cfg)
+        working-directory: spec/formal
+        run: |
+          java -XX:+UseParallelGC -cp /tmp/tla-tools/tla2tools.jar tlc2.TLC             -workers auto -metadir /tmp/tla-meta-good             -config MandateDelegation.cfg MandateDelegation.tla
+
+      - name: Confirm broken attenuation model violates AttenuationInvariant
+        working-directory: spec/formal
+        run: |
+          set +e
+          OUT=$(java -XX:+UseParallelGC -cp /tmp/tla-tools/tla2tools.jar tlc2.TLC             -workers 1 -metadir /tmp/tla-meta-broken             -config MandateDelegationBroken.cfg MandateDelegation.tla 2>&1)
+          STATUS=$?
+          set -e
+          echo "$OUT"
+          if [ "$STATUS" -eq 0 ]; then
+            echo "ERROR: Expected MandateDelegationBroken.cfg to fail with AttenuationInvariant violation!"
+            exit 1
+          fi
+          echo "$OUT" | grep -q "Invariant AttenuationInvariant is violated"

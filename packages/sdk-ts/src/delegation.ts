@@ -7,11 +7,15 @@ import {
   matchTarget,
   resolveTrustedHumanKey,
 } from "./mandate.js";
+import { resolveAmountInTargetCurrency } from "./fx.js";
 import {
+  checkRecurringBudget,
   checkVelocityLimit,
+  getRecurringBudgetPeriod,
   minorUnitsToNumber,
   parseDecimalToMinorUnits,
   resolveExactAmount,
+  validateRecurringBudget,
   verifyPolicyFirewall,
 } from "./policy.js";
 import type {
@@ -260,6 +264,86 @@ function mergeAttenuatedPolicy(
       }
     }
     merged.velocity = cv;
+  }
+
+  // recurringBudget: child cannot drop parent's recurring cap and cannot exceed parent's limit
+  if (childPolicy.recurringBudget !== undefined) {
+    const childVal = validateRecurringBudget(childPolicy.recurringBudget);
+    if (!childVal.ok) {
+      return { ok: false, reason: childVal.reason };
+    }
+    if (parentPolicy?.recurringBudget !== undefined) {
+      const parentVal = validateRecurringBudget(parentPolicy.recurringBudget);
+      if (!parentVal.ok) {
+        return { ok: false, reason: parentVal.reason };
+      }
+      if (childVal.currency !== parentVal.currency) {
+        return {
+          ok: false,
+          reason: `Child policy.recurringBudget.currency ("${childVal.currency}") must match parent ("${parentVal.currency}")`,
+        };
+      }
+      if (childPolicy.recurringBudget.period !== parentPolicy.recurringBudget.period) {
+        return {
+          ok: false,
+          reason: `Child policy.recurringBudget.period ("${childPolicy.recurringBudget.period}") must match parent ("${parentPolicy.recurringBudget.period}")`,
+        };
+      }
+      if (childPolicy.recurringBudget.period === "month" && childVal.anchorDay !== parentVal.anchorDay) {
+        return {
+          ok: false,
+          reason: `Child policy.recurringBudget.anchor (day ${childVal.anchorDay}) must match parent (day ${parentVal.anchorDay})`,
+        };
+      }
+      if (childVal.limitMinorUnits > parentVal.limitMinorUnits) {
+        return {
+          ok: false,
+          reason: `Child policy.recurringBudget.amount (${childPolicy.recurringBudget.amount}) exceeds parent (${parentPolicy.recurringBudget.amount})`,
+        };
+      }
+    }
+    merged.recurringBudget = childPolicy.recurringBudget;
+  }
+
+  // fx: child may only tighten allowedCurrencies and maxRateAgeSeconds
+  if (childPolicy.fx !== undefined) {
+    const pfx = parentPolicy?.fx;
+    const cfx = childPolicy.fx;
+    const mergedFx = { ...(pfx ?? {}) };
+
+    if (cfx.allowedCurrencies !== undefined) {
+      if (!Array.isArray(cfx.allowedCurrencies) || cfx.allowedCurrencies.length === 0) {
+        return { ok: false, reason: "Child policy.fx.allowedCurrencies must be a non-empty array" };
+      }
+      const childNorm = cfx.allowedCurrencies.map((c) => c.trim().toUpperCase());
+      if (pfx?.allowedCurrencies !== undefined) {
+        const parentSet = new Set(pfx.allowedCurrencies.map((c) => c.trim().toUpperCase()));
+        for (const c of childNorm) {
+          if (!parentSet.has(c)) {
+            return {
+              ok: false,
+              reason: `Child policy.fx.allowedCurrencies includes "${c}" not permitted by parent`,
+            };
+          }
+        }
+      }
+      mergedFx.allowedCurrencies = childNorm;
+    }
+
+    if (cfx.maxRateAgeSeconds !== undefined) {
+      if (typeof cfx.maxRateAgeSeconds !== "number" || !Number.isFinite(cfx.maxRateAgeSeconds) || cfx.maxRateAgeSeconds < 0) {
+        return { ok: false, reason: "Child policy.fx.maxRateAgeSeconds must be a non-negative number" };
+      }
+      if (pfx?.maxRateAgeSeconds !== undefined && cfx.maxRateAgeSeconds > pfx.maxRateAgeSeconds) {
+        return {
+          ok: false,
+          reason: `Child policy.fx.maxRateAgeSeconds (${cfx.maxRateAgeSeconds}) exceeds parent (${pfx.maxRateAgeSeconds})`,
+        };
+      }
+      mergedFx.maxRateAgeSeconds = cfx.maxRateAgeSeconds;
+    }
+
+    merged.fx = mergedFx;
   }
 
   return { ok: true, policy: merged };
@@ -877,21 +961,24 @@ export async function verifyDelegationChain(
     );
   }
 
-  // Currency check
-  if (current.currency && rp.currency && rp.currency.toUpperCase() !== current.currency) {
-    return buildResult(
-      "DENY",
-      "CURRENCY_MISMATCH",
-      `Request currency "${rp.currency}" does not match mandate currency "${current.currency}"`,
-    );
+  // Currency & optional signed FX conversion into leaf mandate currency
+  const fxAmtRes = await resolveAmountInTargetCurrency({
+    reqAmtMinorUnits: reqAmt.minorUnits,
+    ...(rp.currency !== undefined ? { reqCurrency: rp.currency } : {}),
+    ...(current.currency !== undefined ? { targetCurrency: current.currency } : {}),
+    ...(current.policy?.fx !== undefined ? { fxPolicy: current.policy.fx } : {}),
+    ...(options.fxRateTable !== undefined ? { fxRateTable: options.fxRateTable } : {}),
+    ...(options.trustedFxIssuers !== undefined ? { trustedFxIssuers: options.trustedFxIssuers } : {}),
+    now,
+  });
+  if (!fxAmtRes.ok) {
+    return buildResult("DENY", fxAmtRes.errorCode, fxAmtRes.reason, {
+      effectiveAgentPublicKey: current.activeAgentKey,
+      delegationDepth: current.depth,
+    });
   }
-  if (current.currency && reqAmt.minorUnits > 0n && !rp.currency) {
-    return buildResult(
-      "DENY",
-      "CURRENCY_MISMATCH",
-      `Request must specify currency "${current.currency}" for monetary actions`,
-    );
-  }
+  const effectiveAmtMinorUnits = fxAmtRes.minorUnits;
+  const effectiveAmtNumeric = fxAmtRes.numeric;
 
   // Policy firewall (intentHash, UTC hours, step-up proof signed by trustedHumanKey, geo-fence)
   const policyRes = await verifyPolicyFirewall({
@@ -900,7 +987,7 @@ export async function verifyDelegationChain(
     mandateJti: current.jti,
     trustedHumanKey,
     now,
-    effectiveAmountMinorUnits: reqAmt.minorUnits,
+    effectiveAmountMinorUnits: effectiveAmtMinorUnits,
     expectedAction: options.expectedAction ?? rp.action,
     expectedTarget: options.expectedTarget ?? rp.target,
     ...(options.expectedIntentParams !== undefined ? { expectedIntentParams: options.expectedIntentParams } : {}),
@@ -924,12 +1011,12 @@ export async function verifyDelegationChain(
     }
     if (link.maxAmountMinorUnits !== undefined) {
       const spentMinor = parseDecimalToMinorUnits(linkUsage.spent);
-      const projectedMinor = spentMinor + reqAmt.minorUnits;
+      const projectedMinor = spentMinor + effectiveAmtMinorUnits;
       if (projectedMinor > link.maxAmountMinorUnits) {
         return buildResult(
           "DENY",
           "AMOUNT_EXCEEDED",
-          `Amount ${reqAmt.numeric} exceeds remaining budget on mandate "${link.jti}" (spent ${linkUsage.spent} + ${reqAmt.numeric} > max ${minorUnitsToNumber(link.maxAmountMinorUnits)})`,
+          `Amount ${effectiveAmtNumeric} exceeds remaining budget on mandate "${link.jti}" (spent ${linkUsage.spent} + ${effectiveAmtNumeric} > max ${minorUnitsToNumber(link.maxAmountMinorUnits)})`,
           {
             usage: linkUsage,
             remainingBudget: Math.max(0, minorUnitsToNumber(link.maxAmountMinorUnits - spentMinor)),
@@ -947,7 +1034,7 @@ export async function verifyDelegationChain(
       const velEvents = store?.getVelocityEvents
         ? await store.getVelocityEvents(link.jti, now - link.policy.velocity.windowSeconds)
         : [];
-      const velRes = checkVelocityLimit(link.policy.velocity, velEvents, reqAmt.minorUnits, now);
+      const velRes = checkVelocityLimit(link.policy.velocity, velEvents, effectiveAmtMinorUnits, now);
       if (!velRes.ok) {
         return buildResult("DENY", velRes.errorCode, velRes.reason, {
           effectiveAgentPublicKey: current.activeAgentKey,
@@ -957,22 +1044,72 @@ export async function verifyDelegationChain(
     }
   }
 
+  // Recurring budget enforcement across every link in the chain (before committing usage)
+  const recurringCommits: Array<{ jti: string; periodKey: string; amountNumeric: number }> = [];
+  for (const link of allConstraints) {
+    if (link.policy?.recurringBudget) {
+      const validatedRb = validateRecurringBudget(link.policy.recurringBudget);
+      if (!validatedRb.ok) {
+        return buildResult("DENY", "INVALID_MANDATE", validatedRb.reason, {
+          effectiveAgentPublicKey: current.activeAgentKey,
+          delegationDepth: current.depth,
+        });
+      }
+      const rbAmtRes = await resolveAmountInTargetCurrency({
+        reqAmtMinorUnits: reqAmt.minorUnits,
+        ...(rp.currency !== undefined ? { reqCurrency: rp.currency } : {}),
+        targetCurrency: validatedRb.currency,
+        ...(link.policy.fx !== undefined ? { fxPolicy: link.policy.fx } : {}),
+        ...(options.fxRateTable !== undefined ? { fxRateTable: options.fxRateTable } : {}),
+        ...(options.trustedFxIssuers !== undefined ? { trustedFxIssuers: options.trustedFxIssuers } : {}),
+        now,
+      });
+      if (!rbAmtRes.ok) {
+        return buildResult("DENY", rbAmtRes.errorCode, rbAmtRes.reason, {
+          effectiveAgentPublicKey: current.activeAgentKey,
+          delegationDepth: current.depth,
+        });
+      }
+      const period = getRecurringBudgetPeriod(link.policy.recurringBudget, now);
+      const periodUsage = store?.getPeriodUsage
+        ? await store.getPeriodUsage(link.jti, period.periodKey)
+        : { spent: 0, calls: 0 };
+      const rbRes = checkRecurringBudget(link.policy.recurringBudget, periodUsage, rbAmtRes.minorUnits, now);
+      if (!rbRes.ok) {
+        return buildResult("DENY", rbRes.errorCode, rbRes.reason, {
+          effectiveAgentPublicKey: current.activeAgentKey,
+          delegationDepth: current.depth,
+        });
+      }
+      recurringCommits.push({
+        jti: link.jti,
+        periodKey: period.periodKey,
+        amountNumeric: rbAmtRes.numeric,
+      });
+    }
+  }
+
   // Commit nonce & usage across the chain
-  let leafUsage = { spent: reqAmt.numeric, calls: 1, lastUsedAt: now };
+  let leafUsage = { spent: effectiveAmtNumeric, calls: 1, lastUsedAt: now };
   if (store) {
     const ttl = Math.max(60, current.exp - now + maxSkew);
     await store.recordNonce(current.jti, rp.nonce, ttl);
     for (const link of allConstraints) {
-      const u = await store.recordUsage(link.jti, reqAmt.numeric, 1);
+      const u = await store.recordUsage(link.jti, effectiveAmtNumeric, 1);
       if (link.policy?.velocity && store.recordVelocityEvent) {
         await store.recordVelocityEvent(
           link.jti,
-          { timestamp: now, amount: reqAmt.numeric },
+          { timestamp: now, amount: effectiveAmtNumeric },
           now - link.policy.velocity.windowSeconds,
         );
       }
       if (link.jti === current.jti) {
         leafUsage = { ...u, lastUsedAt: u.lastUsedAt ?? now };
+      }
+    }
+    if (store.recordPeriodUsage) {
+      for (const rc of recurringCommits) {
+        await store.recordPeriodUsage(rc.jti, rc.periodKey, rc.amountNumeric, 1);
       }
     }
   }

@@ -15,6 +15,7 @@ interface PersistedMandateState {
   usage: Record<string, MandateUsage>;
   receipts: SignedExecutionReceipt[];
   velocityEvents?: Record<string, VelocityEvent[]>;
+  periodUsage?: Record<string, Record<string, MandateUsage>>;
 }
 
 function emptyState(): PersistedMandateState {
@@ -25,6 +26,7 @@ function emptyState(): PersistedMandateState {
     usage: {},
     receipts: [],
     velocityEvents: {},
+    periodUsage: {},
   };
 }
 
@@ -61,6 +63,7 @@ export class FileMandateStore implements MandateStateStore {
       usage: parsed.usage && typeof parsed.usage === "object" ? parsed.usage : {},
       receipts: Array.isArray(parsed.receipts) ? parsed.receipts : [],
       velocityEvents: parsed.velocityEvents && typeof parsed.velocityEvents === "object" ? parsed.velocityEvents : {},
+      periodUsage: parsed.periodUsage && typeof parsed.periodUsage === "object" ? parsed.periodUsage : {},
     };
   }
 
@@ -173,6 +176,40 @@ export class FileMandateStore implements MandateStateStore {
     this.persist();
   }
 
+  getPeriodUsage(jti: string, periodKey: string): MandateUsage {
+    const current = this.state.periodUsage?.[jti]?.[periodKey];
+    if (!current) {
+      return { spent: 0, calls: 0 };
+    }
+    return { ...current };
+  }
+
+  recordPeriodUsage(
+    jti: string,
+    periodKey: string,
+    amountDelta: number,
+    callsDelta: number,
+  ): MandateUsage {
+    if (!this.state.periodUsage) {
+      this.state.periodUsage = {};
+    }
+    let bucket = this.state.periodUsage[jti];
+    if (!bucket) {
+      bucket = {};
+      this.state.periodUsage[jti] = bucket;
+    }
+    const current = bucket[periodKey] ?? { spent: 0, calls: 0 };
+    const nextSpent = Math.round((current.spent + amountDelta) * 1_000_000) / 1_000_000;
+    const next: MandateUsage = {
+      spent: nextSpent,
+      calls: current.calls + callsDelta,
+      lastUsedAt: Math.floor(Date.now() / 1000),
+    };
+    bucket[periodKey] = next;
+    this.persist();
+    return { ...next };
+  }
+
   saveReceipt(receipt: SignedExecutionReceipt): void {
     this.state.receipts.push(receipt);
     this.persist();
@@ -229,6 +266,10 @@ export class KvMandateStore implements MandateStateStore {
 
   private velocityKey(jti: string): string {
     return `${this.prefix}vel:${jti}`;
+  }
+
+  private periodUsageKey(jti: string, periodKey: string): string {
+    return `${this.prefix}period:${jti}:${periodKey}`;
   }
 
   async isRevoked(jti: string): Promise<boolean> {
@@ -330,5 +371,34 @@ export class KvMandateStore implements MandateStateStore {
     const next = pruneBeforeTimestamp !== undefined ? list.filter((e) => e.timestamp >= pruneBeforeTimestamp) : list;
     next.push({ timestamp: event.timestamp, amount: event.amount });
     await this.kv.put(this.velocityKey(jti), JSON.stringify(next));
+  }
+
+  async getPeriodUsage(jti: string, periodKey: string): Promise<MandateUsage> {
+    const raw = await this.kv.get(this.periodUsageKey(jti, periodKey));
+    if (!raw) {
+      return { spent: 0, calls: 0 };
+    }
+    try {
+      return JSON.parse(raw) as MandateUsage;
+    } catch {
+      return { spent: 0, calls: 0 };
+    }
+  }
+
+  async recordPeriodUsage(
+    jti: string,
+    periodKey: string,
+    amountDelta: number,
+    callsDelta: number,
+  ): Promise<MandateUsage> {
+    const current = await this.getPeriodUsage(jti, periodKey);
+    const nextSpent = Math.round((current.spent + amountDelta) * 1_000_000) / 1_000_000;
+    const next: MandateUsage = {
+      spent: nextSpent,
+      calls: current.calls + callsDelta,
+      lastUsedAt: Math.floor(Date.now() / 1000),
+    };
+    await this.kv.put(this.periodUsageKey(jti, periodKey), JSON.stringify(next));
+    return next;
   }
 }

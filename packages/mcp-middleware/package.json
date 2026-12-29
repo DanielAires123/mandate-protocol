@@ -1,7 +1,26 @@
 {
   "name": "@mandate-protocol/mcp-middleware",
-  "version": "0.4.0",
-  "description": "Drop-in Mandate Protocol v0.2.0 guard for MCP tool handlers, Web Fetch API, and Express",
+  "version": "0.5.0",
+  "description": "Drop-in Mandate Protocol v0.5.0 guard for MCP tool handlers, Web Fetch API, and Express",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DanielAires123/mandate-protocol.git",
+    "directory": "packages/mcp-middleware"
+  },
+  "homepage": "https://github.com/DanielAires123/mandate-protocol#readme",
+  "bugs": {
+    "url": "https://github.com/DanielAires123/mandate-protocol/issues"
+  },
+  "keywords": [
+    "mandate-protocol",
+    "mcp",
+    "model-context-protocol",
+    "middleware",
+    "ai-agents",
+    "security",
+    "rfc-9421"
+  ],
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -11,8 +30,17 @@
       "import": "./dist/src/index.js"
     }
   },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
-    "@mandate-protocol/sdk": "0.4.0"
+    "@mandate-protocol/sdk": "0.5.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

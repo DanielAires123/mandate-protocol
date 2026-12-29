@@ -16,6 +16,7 @@ export class InMemoryMandateStore implements MandateStateStore {
   private readonly usage = new Map<string, MandateUsage>();
   private readonly receipts: SignedExecutionReceipt[] = [];
   private readonly velocityEvents = new Map<string, VelocityEvent[]>();
+  private readonly periodUsage = new Map<string, Map<string, MandateUsage>>();
 
   isRevoked(jti: string): boolean {
     return this.revocations.has(jti);
@@ -92,6 +93,37 @@ export class InMemoryMandateStore implements MandateStateStore {
     const next = pruneBeforeTimestamp !== undefined ? list.filter((e) => e.timestamp >= pruneBeforeTimestamp) : list;
     next.push({ timestamp: event.timestamp, amount: event.amount });
     this.velocityEvents.set(jti, next);
+  }
+
+  getPeriodUsage(jti: string, periodKey: string): MandateUsage {
+    const bucket = this.periodUsage.get(jti);
+    const current = bucket?.get(periodKey);
+    if (!current) {
+      return { spent: 0, calls: 0 };
+    }
+    return { ...current };
+  }
+
+  recordPeriodUsage(
+    jti: string,
+    periodKey: string,
+    amountDelta: number,
+    callsDelta: number,
+  ): MandateUsage {
+    let bucket = this.periodUsage.get(jti);
+    if (!bucket) {
+      bucket = new Map<string, MandateUsage>();
+      this.periodUsage.set(jti, bucket);
+    }
+    const current = bucket.get(periodKey) ?? { spent: 0, calls: 0 };
+    const nextSpent = Math.round((current.spent + amountDelta) * 1_000_000) / 1_000_000;
+    const next: MandateUsage = {
+      spent: nextSpent,
+      calls: current.calls + callsDelta,
+      lastUsedAt: Math.floor(Date.now() / 1000),
+    };
+    bucket.set(periodKey, next);
+    return { ...next };
   }
 
   saveReceipt(receipt: SignedExecutionReceipt): void {

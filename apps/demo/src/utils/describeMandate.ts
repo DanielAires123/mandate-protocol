@@ -1,4 +1,10 @@
-import type { MandatePayload, PublicMandateSnapshot, SignedMandate } from "../types/mandate";
+import type {
+  MandatePayload,
+  PublicMandateSnapshot,
+  RecurringBudgetConfig,
+  SignedMandate,
+} from "../types/mandate";
+import { formatMoney } from "./budgetFx";
 
 export interface MandatePlainEnglishConfig {
   agentName?: string;
@@ -10,6 +16,7 @@ export interface MandatePlainEnglishConfig {
   issuedAt?: string;
   targetAudience?: string;
   maxCalls?: number;
+  recurringBudget?: RecurringBudgetConfig;
 }
 
 export type DescribeMandateInput =
@@ -17,10 +24,6 @@ export type DescribeMandateInput =
   | MandatePayload
   | SignedMandate
   | PublicMandateSnapshot;
-
-function formatEurAmount(cents: number): string {
-  return `€${(Math.max(0, cents) / 100).toFixed(2)}`;
-}
 
 function formatScopeList(scopes: string[]): string {
   if (scopes.length === 0) return "no tools (select at least one scope)";
@@ -70,6 +73,7 @@ function normalizeInput(input: DescribeMandateInput): MandatePlainEnglishConfig 
       expiresAt: p.expires_at,
       targetAudience: p.target_audience,
       maxCalls: p.max_calls,
+      recurringBudget: p.recurring_budget,
     };
   }
   if ("mandate_id" in input) {
@@ -82,6 +86,7 @@ function normalizeInput(input: DescribeMandateInput): MandatePlainEnglishConfig 
       expiresAt: input.expires_at,
       targetAudience: input.target_audience,
       maxCalls: input.max_calls,
+      recurringBudget: input.recurring_budget,
     };
   }
   return input;
@@ -100,18 +105,20 @@ export function describeMandatePlainEnglish(configOrMandate: DescribeMandateInpu
     typeof cfg.maxCalls === "number" && cfg.maxCalls > 0
       ? ` (max ${cfg.maxCalls} ${cfg.maxCalls === 1 ? "call" : "calls"})`
       : "";
-  const durationPart = formatDuration(cfg.ttlMinutes, cfg.issuedAt, cfg.expiresAt);
+  const durationPart = cfg.recurringBudget
+    ? `(${cfg.recurringBudget.reset_label})`
+    : formatDuration(cfg.ttlMinutes, cfg.issuedAt, cfg.expiresAt);
 
   if (cfg.maxSpendCents <= 0) {
     return `${agent} has zero-spend permission on ${scopeText}${targetPart}${callsPart} ${durationPart} — it cannot spend any money or call tools outside this list.`;
   }
 
-  const capText = formatEurAmount(cfg.maxSpendCents);
+  const capText = formatMoney(Math.max(0, cfg.maxSpendCents), "EUR");
   const stepUpCents = cfg.stepUpThresholdCents ?? 0;
   const hasActiveStepUp = stepUpCents > 0 && stepUpCents < cfg.maxSpendCents;
 
   const stepUpClause = hasActiveStepUp
-    ? ` — anything over ${formatEurAmount(stepUpCents)} requires your live Passkey Step-Up approval.`
+    ? ` — anything over ${formatMoney(stepUpCents, "EUR")} requires your live Passkey Step-Up approval.`
     : ` — any spend above ${capText} or outside these scopes is blocked automatically.`;
 
   return `${agent} may spend up to ${capText} on ${scopeText}${targetPart}${callsPart} ${durationPart}${stepUpClause}`;

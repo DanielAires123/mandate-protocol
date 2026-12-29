@@ -9,6 +9,7 @@ import {
   fromBase64Url,
   verifyCanonicalPayload,
 } from "./mandateCrypto";
+import type { VerifiedWebAuthnProof } from "./webauthnPasskey";
 import type {
   ChainVerificationResult,
   ExecutionReceiptPayload,
@@ -996,7 +997,11 @@ export function buildWirePacket(input: {
 
 export async function signStepUpChallenge(
   challenge: StepUpChallenge,
-  humanKey: KeyBundle
+  humanKey: KeyBundle,
+  options?: {
+    approvalMode?: "webauthn-passkey" | "simulated-local";
+    webauthnProof?: VerifiedWebAuthnProof;
+  }
 ): Promise<SignedStepUpApproval> {
   const humanSignature = await signCanonicalPayload(humanKey.keyPair.privateKey, challenge);
   return {
@@ -1004,6 +1009,8 @@ export async function signStepUpChallenge(
     human_key_thumbprint: humanKey.thumbprint,
     human_signature: humanSignature,
     approved_at: new Date().toISOString(),
+    approval_mode: options?.approvalMode ?? "simulated-local",
+    ...(options?.webauthnProof ? { webauthn_proof: options.webauthnProof } : {}),
   };
 }
 

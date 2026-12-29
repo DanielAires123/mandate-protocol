@@ -1,7 +1,24 @@
 {
   "name": "@mandate-protocol/cli",
-  "version": "0.4.0",
-  "description": "Zero-dependency CLI for Mandate Protocol v0.2.0 (keygen, issue, delegate, verify, inspect, pairwise-sub)",
+  "version": "0.5.0",
+  "description": "Zero-dependency CLI for Mandate Protocol v0.5.0 (keygen, issue, delegate, verify, inspect, pairwise-sub)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DanielAires123/mandate-protocol.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/DanielAires123/mandate-protocol#readme",
+  "bugs": {
+    "url": "https://github.com/DanielAires123/mandate-protocol/issues"
+  },
+  "keywords": [
+    "mandate-protocol",
+    "cli",
+    "ai-agents",
+    "delegation",
+    "cryptography"
+  ],
   "type": "module",
   "main": "./dist/cli.js",
   "types": "./dist/cli.d.ts",
@@ -14,8 +31,17 @@
       "import": "./dist/cli.js"
     }
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
-    "@mandate-protocol/sdk": "0.4.0"
+    "@mandate-protocol/sdk": "0.5.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",

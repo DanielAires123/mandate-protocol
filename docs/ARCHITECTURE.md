@@ -86,3 +86,10 @@ This table compares approaches at the level of what each is designed to do. It i
 | Maturity | Draft v0.1, not audited | Widely deployed standard | Ubiquitous | Emerging | Deployed by specific vendors |
 
 Mandate Protocol is complementary to OAuth 2.0: an OAuth deployment can carry or sit beside mandates, and mandates add per-action agent binding, budget/target constraints, attenuation across agent hops, and signed receipts.
+
+## v0.5.0 Additions: Adapters, Phone Wallet & Merchant API
+
+- **Agent Framework Adapters (`packages/agent-adapters` & `packages/sdk-py/mandate_protocol/adapters/`):** Thin, zero-lock-in wrappers that translate OpenAI tool calls, Anthropic `tool_use` blocks, LangChain tools, and official MCP TypeScript / Python FastMCP handlers into standard Mandate verification + signed execution receipts.
+- **Mandate Wallet PWA (`apps/wallet`):** An offline-first Progressive Web App running on the user's phone with non-extractable Web Crypto keys in IndexedDB, WebAuthn passkey protection, QR-code pass sharing to agents, and 1-tap revocation.
+- **Merchant Observability API (`packages/verifier-api`):** Exposes `GET /v1/merchant/receipts`, `GET /v1/merchant/stats`, and `GET /v1/merchant/events` (SSE) alongside optional `merchantApiKey` Bearer authentication so merchants and MCP servers can monitor live mandated traffic, denials, and spend.
+- **Recurring & Multi-Currency FX Budgets (`packages/sdk-ts/src/fx.ts`, `policy.ts`):** Calendar-period spend tracking (`daily`/`weekly`/`monthly`) persisted in all three stores, paired with signed FX rate tables using exact `bigint` ceiling conversion so cross-currency limits fail closed without rounding leakage.

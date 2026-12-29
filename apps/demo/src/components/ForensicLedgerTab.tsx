@@ -112,7 +112,7 @@ export function ForensicLedgerTab({
 
   const handleExportJson = () => {
     const bundle = {
-      schema: "mandate-protocol/forensic-audit-bundle/v0.4.0",
+      schema: "mandate-protocol/forensic-audit-bundle/v0.5.0",
       exported_at: new Date().toISOString(),
       chain_integrity: chainStatus,
       chain_head_hash: headHash,
@@ -139,7 +139,7 @@ export function ForensicLedgerTab({
   const handleExportMarkdown = () => {
     const stamp = new Date().toISOString().slice(0, 10);
     const lines = [
-      "# Mandate Protocol v0.4.0 — Forensic Audit & Chargeback Evidence Report",
+      "# Mandate Protocol v0.5.0 — Forensic Audit & Chargeback Evidence Report",
       "",
       `- **Exported At:** ${new Date().toISOString()}`,
       `- **Chain Integrity Status:** ${chainStatus.valid ? "VERIFIED (INTACT)" : `TAMPER DETECTED AT ENTRY #${chainStatus.brokenIndex}`}`,

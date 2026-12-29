@@ -1,7 +1,47 @@
 # Changelog
 
 All notable changes to Mandate Protocol and Mandate Studio are documented here.
-The wire protocol version stays `"0.1"` across the 0.1.x, 0.2.0, 0.3.0, and 0.4.0 releases; the release numbers are milestones.
+The wire protocol version stays `"0.1"` across the 0.1.x, 0.2.0, 0.3.0, 0.4.0, and 0.5.0 releases; the release numbers are milestones.
+
+## [0.5.0] - 2026-12-29
+
+Mandate Protocol & Mandate Studio **v0.5.0** — real browser WebAuthn passkeys, installable Mandate Wallet PWA for phones, drop-in agent framework adapters (TS + Python), recurring & multi-currency FX budgets, Merchant Dashboard & API, property-based fuzzing, formal TLA+ verification, live GitHub Pages deployment, and automated npm/PyPI publishing pipelines. Wire protocol version stays `"0.1"`; all 17 v0.1 test vectors remain unchanged and passing.
+
+### Apps (Mandate Studio & Mandate Wallet PWA)
+
+- **Real Browser Passkeys in Mandate Studio (`apps/demo`).** Registers and authenticates real hardware-backed P-256 passkeys via `navigator.credentials` with in-browser WebAuthn verification and a clearly labelled simulated fallback when no platform authenticator is available.
+- **Merchant Dashboard Tab & Recurring/FX UI (`apps/demo`).** New **Merchant** tab displaying allow/deny stats, denial reasons, and live receipts, plus recurring calendar budget and multi-currency FX controls in Mandate Studio.
+- **Mandate Wallet PWA (`apps/wallet`).** New installable, offline-capable phone wallet (`manifest.webmanifest`, service worker, IndexedDB persistence, non-extractable device signing keys, passkey unlock, QR code pass sharing, approval sheets, 1-tap kill-switch, and receipt history).
+- **Live GitHub Pages Hosting.** Automated workflow deploys Mandate Studio at `/mandate-protocol/` and Mandate Wallet PWA at `/mandate-protocol/wallet/`.
+
+### Agent Framework Adapters
+
+- **`@mandate-protocol/agent-adapters` (TypeScript):** One-line guards for OpenAI Agents SDK, OpenAI Chat/Responses tool calls, Anthropic `tool_use`, LangChain.js tools, and the official MCP TypeScript SDK.
+- **`mandate_protocol.adapters` (Python):** `@mandate_tool` decorator for FastMCP / LangChain plus OpenAI and Anthropic tool dispatchers.
+- **Examples:** Added `examples/agent-adapters/` (`openai-style.mjs`, `anthropic-style.mjs`, `mcp-server.mjs`, `python_fastmcp_style.py`).
+
+### Core Protocol & Verifier API
+
+- **Recurring Budgets (`policy.recurringBudget`).** Daily, weekly, and monthly UTC calendar-aligned spend caps enforced across `InMemoryMandateStore`, `FileMandateStore`, and `KvMandateStore` (`RECURRING_BUDGET_EXCEEDED` → HTTP 402); sub-mandates cannot exceed or drop a parent's recurring cap.
+- **Signed Multi-Currency FX Rate Tables (`fx.ts`).** `signFxRateTable`, `verifyFxRateTable`, and exact `bigint` ceiling `convertAmount` so foreign-currency charges count conservatively against a mandate's base currency (`FX_RATE_UNAVAILABLE` → HTTP 503 when no trusted rate exists).
+- **Merchant API (`verifier-api`).** `GET /v1/merchant/receipts`, `GET /v1/merchant/stats`, and `GET /v1/merchant/events` (SSE stream), with optional `merchantApiKey` Bearer authentication.
+- **Spec Section 16:** Documented recurring budgets, signed FX tables, and merchant observability endpoints in `spec/PROTOCOL_v0.1.md`.
+
+### Security Hardening & Formal Verification
+
+- **Property-Based Fuzz Suite:** 17 seeded randomized fuzz tests (`packages/sdk-ts/test/fuzz-*.test.ts`); fixed a crash in `verifyExecutionReceipt` on null or malformed input so it rejects cleanly.
+- **TLA+ Formal Model (`spec/formal/`):** Exhaustively checked with TLC (**605,304 distinct reachable states**, 3,163,993 generated, depth 13, 0 errors) proving all 5 safety invariants (`TypeOK`, `AttenuationInvariant`, `BudgetConservation`, `NoActionAfterRevocation`, `StepUpSingleUse`), plus a broken-attenuation config verified to catch privilege escalation in 3 states.
+- **`SECURITY.md`:** Added public vulnerability disclosure policy and transparent audit status.
+
+### Packaging & Publishing
+
+- Publish-ready metadata, per-package READMEs, and LICENSE files across all 5 `@mandate-protocol/*` npm packages and Python `mandate-protocol` (`0.5.0`).
+- Added `.github/workflows/publish-npm.yml`, `.github/workflows/publish-pypi.yml` (PyPI Trusted Publishing), and `docs/PUBLISHING.md`.
+- Extended CI with `apps/wallet`, adapter examples, and a dedicated Java 21 TLA+/TLC `formal` job.
+
+### Verification
+
+- **144/144** TypeScript package tests (`sdk-ts` 102, `mcp-middleware` 14, `verifier-api` 14, `cli` 7, `agent-adapters` 7), **12/12** Python SDK & adapter tests, **17/17** spec test vectors, **605,304** TLA+ distinct states (5/5 invariants), **7/7** runnable examples, and clean production builds for both Mandate Studio and Mandate Wallet PWA.
 
 ## [0.4.0] - 2026-12-28
 

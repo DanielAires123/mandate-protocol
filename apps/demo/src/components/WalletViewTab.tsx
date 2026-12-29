@@ -17,6 +17,10 @@ import {
   BookOpen,
   X,
   Zap,
+  CalendarClock,
+  Globe,
+  KeyRound,
+  AlertTriangle,
 } from "lucide-react";
 import {
   buildSignedAgentAction,
@@ -30,8 +34,23 @@ import {
   type KeyBundle,
 } from "../crypto/studioCrypto";
 import { describeMandatePlainEnglish } from "../utils/describeMandate";
+import {
+  convertCurrencyConservative,
+  formatMoney,
+  formatRecurringResetCountdown,
+} from "../utils/budgetFx";
+import {
+  approveWithDevicePasskey,
+  isWebAuthnSupported,
+  registerDevicePasskey,
+  type StoredPasskeyCredential,
+  type VerifiedWebAuthnProof,
+} from "../crypto/webauthnPasskey";
+import { PasskeyStatusPanel } from "./PasskeyStatusPanel";
 import type {
   AuthMethod,
+  CurrencyCode,
+  RecurringPeriod,
   HashChainLedgerEntry,
   LedgerSource,
   LiveWirePacket,
@@ -61,9 +80,12 @@ interface WalletViewTabProps {
     targetAudience?: string;
     maxCalls?: number;
     ttlMinutes: number;
+    recurringPeriod?: RecurringPeriod | null;
     authMethod: AuthMethod;
     passkey: PasskeyRegistration | null;
   }) => Promise<void>;
+  devicePasskey: StoredPasskeyCredential | null;
+  onDevicePasskeyChange: (cred: StoredPasskeyCredential | null) => void;
   onRevokeMandate: (mandateId: string) => void;
   onUpdateMandateSpent: (mandateId: string, updatedSpentCents: number) => void;
   onRecordReceipt: (
@@ -82,6 +104,7 @@ interface WalletPreset {
   maxSpendCents: number;
   stepUpThresholdCents?: number;
   ttlMinutes: number;
+  recurringPeriod?: RecurringPeriod | null;
   theme: "travel" | "shopping" | "readonly";
 }
 
@@ -109,6 +132,18 @@ const WALLET_PRESETS: WalletPreset[] = [
     theme: "shopping",
   },
   {
+    id: "monthly-recurring",
+    label: "Monthly €200/mo",
+    badge: "Resets on the 1st",
+    agentName: "Monthly Budget AI",
+    scopes: ["purchase", "payments:create", "travel:book_flight"],
+    maxSpendCents: 20000,
+    stepUpThresholdCents: 5000,
+    ttlMinutes: 60,
+    recurringPeriod: "monthly",
+    theme: "shopping",
+  },
+  {
     id: "readonly",
     label: "Read-Only AI €0",
     badge: "Zero Spending",
@@ -127,6 +162,7 @@ type ApprovalSheetState =
       actionLabel: string;
       actionScope: MandateScope;
       amountCents: number;
+      currency: CurrencyCode;
       target: string;
       description: string;
       mandate: SignedMandate;
@@ -136,6 +172,7 @@ type ApprovalSheetState =
       merchant: string;
       actionLabel: string;
       amountCents: number;
+      currency: CurrencyCode;
       mandate: SignedMandate;
       request: SignedActionRequest;
       challenge: StepUpChallenge;
@@ -279,6 +316,8 @@ export function WalletViewTab({
   onRevokeMandate,
   onUpdateMandateSpent,
   onRecordReceipt,
+  devicePasskey,
+  onDevicePasskeyChange,
 }: WalletViewTabProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [issuingPresetId, setIssuingPresetId] = useState<string | null>(null);
@@ -286,6 +325,7 @@ export function WalletViewTab({
   const [approvalSheet, setApprovalSheet] = useState<ApprovalSheetState | null>(null);
   const [sheetBusy, setSheetBusy] = useState(false);
   const [sheetSuccess, setSheetSuccess] = useState<string | null>(null);
+  const [sheetError, setSheetError] = useState<string | null>(null);
   const [toast, setToast] = useState<WalletToast | null>(null);
   const [expandedReceiptIds, setExpandedReceiptIds] = useState<Record<string, boolean>>({});
   const autoIssuedRef = useRef(false);
@@ -353,6 +393,7 @@ export function WalletViewTab({
         maxSpendCents: preset.maxSpendCents,
         stepUpThresholdCents: preset.stepUpThresholdCents,
         ttlMinutes: preset.ttlMinutes,
+        recurringPeriod: preset.recurringPeriod ?? null,
         authMethod: "ecdsa-p256-local",
         passkey: null,
       });
@@ -418,8 +459,31 @@ export function WalletViewTab({
       actionLabel: "Book Madrid flight (LIS → MAD)",
       actionScope: "travel:book_flight",
       amountCents: 6500,
+      currency: "EUR",
       target: "https://api.iberia.com/v2/bookings",
       description: "Book Iberia flight Lisbon to Madrid (€65.00)",
+      mandate: activeMandate,
+    });
+  };
+
+  // Simulation 1b: Multi-currency charge ($65.00 USD against € pass)
+  const handleTriggerUsdPurchase = () => {
+    if (!activeMandate) return;
+    setToast(null);
+    setSheetSuccess(null);
+    setSheetError(null);
+    const scope: MandateScope = activeMandate.payload.scopes.includes("purchase")
+      ? "purchase"
+      : activeMandate.payload.scopes[0] ?? "purchase";
+    setApprovalSheet({
+      mode: "standard",
+      merchant: "Acme Cloud Tools (US)",
+      actionLabel: "Annual Pro License ($65.00 USD)",
+      actionScope: scope,
+      amountCents: 6500,
+      currency: "USD",
+      target: "https://billing.acme-tools.example/v1/checkout",
+      description: "Purchase Acme Cloud Tools license ($65.00 USD)",
       mandate: activeMandate,
     });
   };
@@ -504,6 +568,7 @@ export function WalletViewTab({
         merchant: "Madrid Boutique Hotel",
         actionLabel: "1-night hotel reservation",
         amountCents: 11000,
+        currency: "EUR",
         mandate: activeMandate,
         request,
         challenge: result.stepUpChallenge,
@@ -535,18 +600,58 @@ export function WalletViewTab({
     });
   };
 
-  // Approve button inside the Apple Pay / Face ID sheet
-  const handleConfirmSheetApproval = async () => {
+  // Approve button inside the Apple Pay / Face ID sheet (Real WebAuthn Passkey OR Simulated fallback)
+  const handleConfirmSheetApproval = async (mode: "passkey" | "simulated") => {
     if (!approvalSheet || !humanKey || !verifierKey || sheetBusy) return;
     setSheetBusy(true);
+    setSheetError(null);
 
     try {
       const latestMandate =
         mandates.find((m) => m.payload.mandate_id === approvalSheet.mandate.payload.mandate_id) ??
         approvalSheet.mandate;
 
+      const fx = convertCurrencyConservative(
+        approvalSheet.amountCents,
+        approvalSheet.currency,
+        latestMandate.payload.currency
+      );
+
+      let webauthnProof: VerifiedWebAuthnProof | undefined;
+      if (mode === "passkey") {
+        let cred = devicePasskey;
+        if (!cred) {
+          cred = await registerDevicePasskey("owner@mandate.studio");
+          onDevicePasskeyChange(cred);
+        }
+        const challengePayload =
+          approvalSheet.mode === "step-up"
+            ? approvalSheet.challenge
+            : {
+                kind: "wallet_approval",
+                mandate_id: latestMandate.payload.mandate_id,
+                merchant: approvalSheet.merchant,
+                amount_cents: approvalSheet.amountCents,
+                currency: approvalSheet.currency,
+                converted_eur_cents: fx.convertedCents,
+                target: approvalSheet.target,
+                ts: Math.floor(Date.now() / 1000),
+              };
+        const res = await approveWithDevicePasskey(cred, challengePayload);
+        onDevicePasskeyChange(res.updatedCredential);
+        webauthnProof = res.envelope.proof;
+      }
+
+      const approvalModeLabel =
+        mode === "passkey" && webauthnProof
+          ? `Device Passkey (signCount ${webauthnProof.signCount})`
+          : "Simulated (no passkey on this device)";
+
       if (approvalSheet.mode === "step-up") {
-        const approval = await signStepUpChallenge(approvalSheet.challenge, humanKey);
+        const approval = await signStepUpChallenge(approvalSheet.challenge, humanKey, {
+          approvalMode: mode === "passkey" ? "webauthn-passkey" : "simulated-local",
+          webauthnProof,
+        });
         const result = await verifyAgentAction(latestMandate, approvalSheet.request, {
           verifierKey,
           revokedMandateIds,
@@ -565,12 +670,12 @@ export function WalletViewTab({
         );
 
         if (result.receipt.payload.decision === "ALLOWED") {
-          setSheetSuccess(`Approved ${formatEur(approvalSheet.amountCents)} with Face ID`);
+          setSheetSuccess(`Approved ${fx.formattedConverted} · ${approvalModeLabel}`);
           setToast({
             tone: "allow",
-            title: `Approved · ${formatEur(approvalSheet.amountCents)} at ${approvalSheet.merchant}`,
-            detail: "Your one-time Face ID approval was verified and your receipt is saved.",
-            amountCents: approvalSheet.amountCents,
+            title: `Approved · ${fx.formattedOriginal} at ${approvalSheet.merchant}`,
+            detail: `Verified via ${approvalModeLabel} and saved to your cryptographic receipt ledger.`,
+            amountCents: fx.convertedCents,
           });
           window.setTimeout(() => {
             setApprovalSheet(null);
@@ -579,7 +684,7 @@ export function WalletViewTab({
         } else {
           const human = humanizeReason(
             result.receipt.payload.reason_code,
-            approvalSheet.amountCents,
+            fx.convertedCents,
             latestMandate.payload.max_spend_cents
           );
           setApprovalSheet(null);
@@ -592,11 +697,12 @@ export function WalletViewTab({
         return;
       }
 
-      // Standard incoming request sheet (€65 Madrid flight)
+      // Standard incoming request sheet (EUR or cross-currency USD)
       const request = await buildSignedAgentAction({
         mandate: latestMandate,
         actionScope: approvalSheet.actionScope,
         amountCents: approvalSheet.amountCents,
+        currency: approvalSheet.currency,
         target: approvalSheet.target,
         description: approvalSheet.description,
       });
@@ -608,9 +714,11 @@ export function WalletViewTab({
         usedStepUpChallengeIds,
       });
 
-      // If this pass has a lower Step-Up threshold (e.g. Shopping €40), honor the Face ID tap immediately
       if (result.receipt.payload.reason_code === "STEP_UP_REQUIRED" && result.stepUpChallenge) {
-        const approval = await signStepUpChallenge(result.stepUpChallenge, humanKey);
+        const approval = await signStepUpChallenge(result.stepUpChallenge, humanKey, {
+          approvalMode: mode === "passkey" ? "webauthn-passkey" : "simulated-local",
+          webauthnProof,
+        });
         result = await verifyAgentAction(latestMandate, request, {
           verifierKey,
           revokedMandateIds,
@@ -630,12 +738,14 @@ export function WalletViewTab({
       );
 
       if (result.receipt.payload.decision === "ALLOWED") {
-        setSheetSuccess(`Approved ${formatEur(approvalSheet.amountCents)} · Receipt saved`);
+        setSheetSuccess(`Approved ${fx.formattedOriginal} · ${approvalModeLabel}`);
         setToast({
           tone: "allow",
-          title: `Approved · ${formatEur(approvalSheet.amountCents)} at ${approvalSheet.merchant}`,
-          detail: `Verified within your ${formatEur(latestMandate.payload.max_spend_cents)} pass limit. Anonymous to the store.`,
-          amountCents: approvalSheet.amountCents,
+          title: `Approved · ${fx.formattedOriginal} at ${approvalSheet.merchant}`,
+          detail: fx.isCrossCurrency
+            ? `${fx.summaryText}. Verified via ${approvalModeLabel}.`
+            : `Verified within your ${formatEur(latestMandate.payload.max_spend_cents)} pass limit via ${approvalModeLabel}.`,
+          amountCents: fx.convertedCents,
         });
         window.setTimeout(() => {
           setApprovalSheet(null);
@@ -644,7 +754,7 @@ export function WalletViewTab({
       } else {
         const human = humanizeReason(
           result.receipt.payload.reason_code,
-          approvalSheet.amountCents,
+          fx.convertedCents,
           latestMandate.payload.max_spend_cents
         );
         setApprovalSheet(null);
@@ -654,6 +764,12 @@ export function WalletViewTab({
           detail: human.explanation,
         });
       }
+    } catch (err) {
+      setSheetError(
+        err instanceof Error
+          ? err.message
+          : "Passkey prompt was cancelled or unavailable on this device."
+      );
     } finally {
       setSheetBusy(false);
     }
@@ -706,6 +822,12 @@ export function WalletViewTab({
           </p>
         </div>
       </div>
+
+      <PasskeyStatusPanel
+        passkey={devicePasskey}
+        onPasskeyChange={onDevicePasskeyChange}
+        compact
+      />
 
       {toast && (
         <div className={`wallet-toast ${toast.tone}`} role="status">
@@ -816,10 +938,23 @@ export function WalletViewTab({
               <p className="ai-pass-plain-english">{plainEnglishSummary}</p>
 
               <div className="ai-pass-meta-row">
-                <span className="ai-pass-pill">
-                  <Clock size={12} />
-                  <span className="tabular">{countdown.label}</span>
-                </span>
+                {activeMandate.payload.recurring_budget ? (
+                  <span className="ai-pass-pill recurring">
+                    <CalendarClock size={12} />
+                    <span className="tabular">
+                      {formatRecurringResetCountdown(
+                        activeMandate.payload.recurring_budget.next_reset_at,
+                        nowMs
+                      )}{" "}
+                      · {activeMandate.payload.recurring_budget.reset_label}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="ai-pass-pill">
+                    <Clock size={12} />
+                    <span className="tabular">{countdown.label}</span>
+                  </span>
+                )}
                 <span className="ai-pass-pill privacy">
                   <EyeOff size={12} />
                   <span>Anonymous to stores · Zero cross-site tracking</span>
@@ -938,6 +1073,21 @@ export function WalletViewTab({
                 <div className="wallet-sim-copy">
                   <strong>Simulate: AI wants to book a €65 Madrid flight</strong>
                   <span>Opens the Face ID approval sheet · Within your €150 limit</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="wallet-sim-btn sim-normal"
+                disabled={!activeMandate || !verifierKey}
+                onClick={handleTriggerUsdPurchase}
+              >
+                <div className="wallet-sim-icon allow">
+                  <Globe size={16} />
+                </div>
+                <div className="wallet-sim-copy">
+                  <strong>Simulate: AI wants to buy a $65.00 USD software license</strong>
+                  <span>Converted at demo FX rate (rounded up in your favour) against your € pass</span>
                 </div>
               </button>
 
@@ -1130,18 +1280,32 @@ export function WalletViewTab({
 
                 <h3 id="wallet-sheet-title" className="wallet-sheet-title">
                   Your AI Assistant wants to spend{" "}
-                  <span className="tabular">{formatEur(approvalSheet.amountCents)}</span> at{" "}
-                  {approvalSheet.merchant}
+                  <span className="tabular">
+                    {formatMoney(approvalSheet.amountCents, approvalSheet.currency)}
+                  </span>{" "}
+                  at {approvalSheet.merchant}
                 </h3>
+
+                {approvalSheet.currency !== approvalSheet.mandate.payload.currency && (
+                  <div className="fx-banner mono" style={{ marginBottom: 10 }}>
+                    {
+                      convertCurrencyConservative(
+                        approvalSheet.amountCents,
+                        approvalSheet.currency,
+                        approvalSheet.mandate.payload.currency
+                      ).summaryText
+                    }
+                  </div>
+                )}
 
                 <p className="wallet-sheet-desc">
                   {approvalSheet.mode === "step-up"
-                    ? `This ${formatEur(approvalSheet.amountCents)} request is above your ${formatEur(
+                    ? `This ${formatMoney(approvalSheet.amountCents, approvalSheet.currency)} request is above your ${formatEur(
                         approvalSheet.challenge.threshold_cents
-                      )} Face ID check threshold. Approving unlocks this single purchase only.`
+                      )} Passkey Step-Up threshold. Approving unlocks this single purchase only.`
                     : `Within your ${formatEur(
                         approvalSheet.mandate.payload.max_spend_cents
-                      )} limit — approve with Face ID / Passkey or decline.`}
+                      )} limit — verify with your device Passkey (WebAuthn) or use the simulated fallback.`}
                 </p>
 
                 <div className="wallet-sheet-summary">
@@ -1155,7 +1319,17 @@ export function WalletViewTab({
                   </div>
                   <div className="wallet-sheet-row">
                     <span>Amount</span>
-                    <strong className="tabular">{formatEur(approvalSheet.amountCents)}</strong>
+                    <strong className="tabular">
+                      {approvalSheet.currency !== approvalSheet.mandate.payload.currency
+                        ? `${formatMoney(approvalSheet.amountCents, approvalSheet.currency)} ≈ ${
+                            convertCurrencyConservative(
+                              approvalSheet.amountCents,
+                              approvalSheet.currency,
+                              approvalSheet.mandate.payload.currency
+                            ).formattedConverted
+                          }`
+                        : formatMoney(approvalSheet.amountCents, approvalSheet.currency)}
+                    </strong>
                   </div>
                   <div className="wallet-sheet-row">
                     <span>Privacy</span>
@@ -1163,15 +1337,39 @@ export function WalletViewTab({
                   </div>
                 </div>
 
+                {sheetError && (
+                  <div className="passkey-error-banner" style={{ marginBottom: 10 }}>
+                    <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                    <span>
+                      {sheetError} — you can retry or use Simulated (no passkey on this device).
+                    </span>
+                  </div>
+                )}
+
                 <div className="wallet-sheet-actions">
+                  {isWebAuthnSupported() && (
+                    <button
+                      type="button"
+                      className="btn-sheet-approve"
+                      disabled={sheetBusy}
+                      onClick={() => void handleConfirmSheetApproval("passkey")}
+                    >
+                      <Fingerprint size={17} />
+                      {sheetBusy
+                        ? "Waiting for Device Passkey…"
+                        : devicePasskey
+                        ? "Approve with Device Passkey (WebAuthn)"
+                        : "Register & Approve with Passkey"}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="btn-sheet-approve"
+                    className="btn-sheet-simulated"
                     disabled={sheetBusy}
-                    onClick={handleConfirmSheetApproval}
+                    onClick={() => void handleConfirmSheetApproval("simulated")}
                   >
-                    <Fingerprint size={17} />
-                    {sheetBusy ? "Verifying Passkey…" : "Approve with Face ID / Passkey"}
+                    <KeyRound size={15} />
+                    Simulated (no passkey on this device)
                   </button>
                   <button
                     type="button"

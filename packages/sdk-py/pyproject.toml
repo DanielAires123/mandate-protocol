@@ -1,17 +1,51 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "mandate-protocol"
-version = "0.4.0"
-description = "Mandate Protocol v0.4.0 — Native Python SDK for Cryptographic Human-to-Agent Delegation (LangChain, CrewAI, AutoGen, FastMCP)"
+version = "0.5.0"
+description = "Mandate Protocol v0.5.0 — Native Python SDK for Cryptographic Human-to-Agent Delegation (OpenAI, Anthropic, LangChain, FastMCP)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Daniel Aires" }
+]
+keywords = [
+    "mandate-protocol",
+    "ai-agents",
+    "delegation",
+    "cryptography",
+    "mcp",
+    "fastmcp",
+    "langchain",
+    "openai",
+    "anthropic",
+    "security",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security :: Cryptography",
+    "Typing :: Typed",
+]
 dependencies = [
     "cryptography>=41.0.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/DanielAires123/mandate-protocol"
+Repository = "https://github.com/DanielAires123/mandate-protocol"
+Documentation = "https://github.com/DanielAires123/mandate-protocol#readme"
+"Bug Tracker" = "https://github.com/DanielAires123/mandate-protocol/issues"
+Changelog = "https://github.com/DanielAires123/mandate-protocol/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 include = ["mandate_protocol*"]

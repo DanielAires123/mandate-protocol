@@ -1,17 +1,18 @@
 {
   "name": "@mandate-protocol/monorepo",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "workspaces": [
     "sdk-ts",
     "mcp-middleware",
     "verifier-api",
-    "cli"
+    "cli",
+    "agent-adapters"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@mandate-protocol/sdk && npm run build --workspace=@mandate-protocol/mcp-middleware && npm run build --workspace=@mandate-protocol/verifier-api && npm run build --workspace=@mandate-protocol/cli",
-    "test": "npm run build && npm run test --workspace=@mandate-protocol/sdk && npm run test --workspace=@mandate-protocol/mcp-middleware && npm run test --workspace=@mandate-protocol/verifier-api && npm run test --workspace=@mandate-protocol/cli",
+    "build": "npm run build --workspace=@mandate-protocol/sdk && npm run build --workspace=@mandate-protocol/mcp-middleware && npm run build --workspace=@mandate-protocol/verifier-api && npm run build --workspace=@mandate-protocol/cli && npm run build --workspace=@mandate-protocol/agent-adapters",
+    "test": "npm run build && npm run test --workspace=@mandate-protocol/sdk && npm run test --workspace=@mandate-protocol/mcp-middleware && npm run test --workspace=@mandate-protocol/verifier-api && npm run test --workspace=@mandate-protocol/cli && npm run test --workspace=@mandate-protocol/agent-adapters",
     "start:verifier": "npm run start --workspace=@mandate-protocol/verifier-api"
   },
   "devDependencies": {

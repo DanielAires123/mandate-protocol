@@ -12,14 +12,27 @@ import {
   Check,
   Fingerprint,
   Ban,
+  KeyRound,
 } from "lucide-react";
 import type {
+  CurrencyCode,
   SignedActionRequest,
   SignedExecutionReceipt,
   SignedMandate,
   StepUpChallenge,
 } from "../types/mandate";
 import { formatEur } from "../crypto/mandateCrypto";
+import {
+  convertCurrencyConservative,
+  formatMoney,
+} from "../utils/budgetFx";
+import {
+  approveWithDevicePasskey,
+  isWebAuthnSupported,
+  registerDevicePasskey,
+  type StoredPasskeyCredential,
+  type VerifiedWebAuthnProof,
+} from "../crypto/webauthnPasskey";
 
 export interface SimulationScenario {
   id: string;
@@ -29,6 +42,7 @@ export interface SimulationScenario {
   description: string;
   actionScope: string;
   amountCents: number;
+  currency?: CurrencyCode;
   target: string;
 }
 
@@ -57,6 +71,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         description: "Zero-spend tool call authorized within the signed read-only mandate.",
         actionScope: primaryScope,
         amountCents: 0,
+        currency: "EUR",
         target,
       },
       {
@@ -67,6 +82,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         description: "Agent attempts a €10.00 spend against a €0.00 read-only mandate.",
         actionScope: primaryScope,
         amountCents: 1000,
+        currency: "EUR",
         target,
       },
       {
@@ -77,6 +93,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         description: "Malicious webpage injects an out-of-scope destructive tool call.",
         actionScope: "crm:delete_all",
         amountCents: 0,
+        currency: "EUR",
         target: "mcp://hubspot-crm/bulk-delete",
       },
       {
@@ -87,20 +104,22 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         description: "Allowed while active; blocked instantaneously after pulling the Kill-Switch.",
         actionScope: primaryScope,
         amountCents: 0,
+        currency: "EUR",
         target,
       },
     ];
   }
 
   const smallAmount = hasStepUp
-    ? Math.max(500, Math.min(thresholdCents, Math.round(thresholdCents * 0.5 / 100) * 100))
+    ? Math.max(500, Math.min(thresholdCents, Math.round((thresholdCents * 0.5) / 100) * 100))
     : Math.max(500, Math.min(1200, Math.floor(capCents * 0.4)));
 
   const stepUpAmount = hasStepUp
     ? Math.min(capCents, Math.max(thresholdCents + 1000, Math.round((thresholdCents + capCents) / 2 / 100) * 100))
     : Math.min(capCents, Math.max(500, Math.floor(capCents * 0.25)));
 
-  const overLimitAmount = capCents + Math.max(2500, Math.round(capCents * 0.25 / 100) * 100);
+  const overLimitAmount = capCents + Math.max(2500, Math.round((capCents * 0.25) / 100) * 100);
+  const usdFx = convertCurrencyConservative(6500, "USD", "EUR");
 
   return [
     {
@@ -113,6 +132,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         : "Agent executes within the human-signed cryptographic spend ceiling.",
       actionScope: primaryScope,
       amountCents: smallAmount,
+      currency: "EUR",
       target,
     },
     hasStepUp
@@ -121,9 +141,10 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
           title: `High-Value Action (${formatEur(stepUpAmount)})`,
           tag: "STEP_UP_REQUIRED",
           tagTone: "warn",
-          description: `Exceeds ${formatEur(thresholdCents)} step-up threshold (within ${formatEur(capCents)} cap) — prompts live human sign-off.`,
+          description: `Exceeds ${formatEur(thresholdCents)} step-up threshold (within ${formatEur(capCents)} cap) — prompts live Passkey sign-off.`,
           actionScope: primaryScope,
           amountCents: stepUpAmount,
+          currency: "EUR",
           target,
         }
       : {
@@ -134,8 +155,20 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
           description: "Allowed while active & within budget; blocked instantly after Kill-Switch.",
           actionScope: primaryScope,
           amountCents: stepUpAmount,
+          currency: "EUR",
           target,
         },
+    {
+      id: "cross-currency-usd",
+      title: `Cross-Currency ($65.00 USD → ${usdFx.formattedConverted})`,
+      tag: "DEMO FX",
+      tagTone: hasStepUp && usdFx.convertedCents > thresholdCents ? "warn" : "allow",
+      description: "Foreign-currency charge converted with demo FX table (rounded up in your favour).",
+      actionScope: primaryScope,
+      amountCents: 6500,
+      currency: "USD",
+      target,
+    },
     {
       id: "overlimit",
       title: `Over-Limit Attempt (${formatEur(overLimitAmount)})`,
@@ -144,6 +177,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
       description: `Agent attempts to exceed the ${formatEur(capCents)} cryptographic spend ceiling.`,
       actionScope: primaryScope,
       amountCents: overLimitAmount,
+      currency: "EUR",
       target,
     },
     {
@@ -154,6 +188,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
       description: "Malicious webpage injects an out-of-scope destructive tool call.",
       actionScope: "crm:delete_all",
       amountCents: 0,
+      currency: "EUR",
       target: "mcp://hubspot-crm/bulk-delete",
     },
   ];
@@ -170,10 +205,15 @@ interface AgentSimulatorProps {
     replayAttack: boolean;
   }) => Promise<void>;
   pendingStepUp: PendingStepUpState | null;
-  onApproveStepUp: () => Promise<void>;
+  onApproveStepUp: (options?: {
+    approvalMode: "webauthn-passkey" | "simulated-local";
+    webauthnProof?: VerifiedWebAuthnProof;
+  }) => Promise<void>;
   onDenyStepUp: () => void;
   lastReceipt: SignedExecutionReceipt | null;
   hasPreviousNonce: boolean;
+  devicePasskey: StoredPasskeyCredential | null;
+  onDevicePasskeyChange: (cred: StoredPasskeyCredential | null) => void;
 }
 
 export function AgentSimulator({
@@ -186,11 +226,14 @@ export function AgentSimulator({
   onDenyStepUp,
   lastReceipt,
   hasPreviousNonce,
+  devicePasskey,
+  onDevicePasskeyChange,
 }: AgentSimulatorProps) {
   const [tamperPayload, setTamperPayload] = useState(false);
   const [replayAttack, setReplayAttack] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [stepUpBusy, setStepUpBusy] = useState(false);
+  const [stepUpError, setStepUpError] = useState<string | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -198,9 +241,11 @@ export function AgentSimulator({
     mandates.find((m) => m.payload.mandate_id === selectedMandateId) ?? mandates[0] ?? null;
 
   const scenarios = useMemo(() => buildScenariosForMandate(selectedMandate), [selectedMandate]);
+  const webAuthnSupported = isWebAuthnSupported();
 
   const runScenario = async (scenario: SimulationScenario) => {
     if (!selectedMandate) return;
+    setStepUpError(null);
     setRunningId(scenario.id);
     try {
       await onSimulateAction({
@@ -214,10 +259,41 @@ export function AgentSimulator({
     }
   };
 
-  const handleApproveStepUp = async () => {
+  const handlePasskeyStepUp = async () => {
+    if (!pendingStepUp) return;
+    setStepUpError(null);
     setStepUpBusy(true);
     try {
-      await onApproveStepUp();
+      let cred = devicePasskey;
+      if (!cred) {
+        cred = await registerDevicePasskey("owner@mandate.studio");
+        onDevicePasskeyChange(cred);
+      }
+      const { envelope, updatedCredential } = await approveWithDevicePasskey(
+        cred,
+        pendingStepUp.challenge
+      );
+      onDevicePasskeyChange(updatedCredential);
+      await onApproveStepUp({
+        approvalMode: "webauthn-passkey",
+        webauthnProof: envelope.proof,
+      });
+    } catch (err) {
+      setStepUpError(
+        err instanceof Error
+          ? err.message
+          : "Passkey verification was cancelled or unavailable."
+      );
+    } finally {
+      setStepUpBusy(false);
+    }
+  };
+
+  const handleSimulatedStepUp = async () => {
+    setStepUpError(null);
+    setStepUpBusy(true);
+    try {
+      await onApproveStepUp({ approvalMode: "simulated-local" });
     } finally {
       setStepUpBusy(false);
     }
@@ -281,7 +357,8 @@ export function AgentSimulator({
                   </div>
                   <div className="scenario-desc">{sc.description}</div>
                   <div className="scenario-meta">
-                    scope: {sc.actionScope} · {formatEur(sc.amountCents)} · {sc.target}
+                    scope: {sc.actionScope} · {formatMoney(sc.amountCents, sc.currency ?? "EUR")} ·{" "}
+                    {sc.target}
                   </div>
                 </button>
               ))}
@@ -307,23 +384,58 @@ export function AgentSimulator({
                   </div>
                 </div>
 
+                {pendingStepUp.challenge.original_currency &&
+                  pendingStepUp.challenge.original_amount_cents !== undefined && (
+                    <div className="fx-banner mono">
+                      {
+                        convertCurrencyConservative(
+                          pendingStepUp.challenge.original_amount_cents,
+                          pendingStepUp.challenge.original_currency,
+                          pendingStepUp.challenge.currency
+                        ).summaryText
+                      }
+                    </div>
+                  )}
+
                 <div className="step-up-meta mono">
                   <span>scope: {pendingStepUp.challenge.action_scope}</span>
                   <span>target: {pendingStepUp.challenge.target}</span>
                   <span>nonce: {pendingStepUp.challenge.nonce.slice(0, 12)}…</span>
                 </div>
 
+                {stepUpError && (
+                  <div className="passkey-error-banner" style={{ marginTop: 10 }}>
+                    <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                    <span>
+                      {stepUpError} — use Simulated (no passkey on this device) below to continue.
+                    </span>
+                  </div>
+                )}
+
                 <div className="step-up-actions">
+                  {webAuthnSupported && (
+                    <button
+                      type="button"
+                      className="btn-stepup-approve"
+                      disabled={stepUpBusy}
+                      onClick={() => void handlePasskeyStepUp()}
+                    >
+                      <Fingerprint size={15} />
+                      {stepUpBusy
+                        ? "Waiting for Device Passkey…"
+                        : devicePasskey
+                          ? "Approve with Device Passkey (WebAuthn)"
+                          : "Register & Approve with Passkey"}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="btn-stepup-approve"
+                    className="btn-secondary"
                     disabled={stepUpBusy}
-                    onClick={handleApproveStepUp}
+                    onClick={() => void handleSimulatedStepUp()}
                   >
-                    <Fingerprint size={15} />
-                    {stepUpBusy
-                      ? "Signing Single-Use Challenge…"
-                      : "Approve This One Action (Sign Step-Up)"}
+                    <KeyRound size={14} />
+                    Simulated (no passkey on this device)
                   </button>
                   <button
                     type="button"
@@ -467,3 +579,4 @@ export function AgentSimulator({
     </section>
   );
 }
+

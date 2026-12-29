@@ -23,6 +23,13 @@ packages/cli/dist-test/
 # Generated example output
 examples/**/out/
 
-# Python bytecode
+# Python build & bytecode
 __pycache__/
 *.pyc
+packages/sdk-py/build/
+packages/sdk-py/dist/
+*.egg-info/
+
+# TLA+ / TLC state directories
+spec/formal/states/
+*.st

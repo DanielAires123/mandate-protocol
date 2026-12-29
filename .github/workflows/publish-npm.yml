@@ -1,0 +1,61 @@
+name: Publish npm packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Build, test, and publish @mandate-protocol/* to npm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check npm publishing gate
+        id: gate
+        env:
+          NPM_ENABLED: ${{ vars.NPM_ENABLED }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ "$NPM_ENABLED" != "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping npm publish because repository variable NPM_ENABLED is not set to 'true'. See docs/PUBLISHING.md."
+          elif [ -z "$NPM_TOKEN" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::NPM_TOKEN not configured — skipping npm publish cleanly. See docs/PUBLISHING.md to enable publishing."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.skip == 'false'
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.skip == 'false'
+        with:
+          node-version: 22
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+          cache-dependency-path: packages/package-lock.json
+
+      - name: Install, build, and test workspaces
+        if: steps.gate.outputs.skip == 'false'
+        working-directory: packages
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Publish workspaces in dependency order
+        if: steps.gate.outputs.skip == 'false'
+        working-directory: packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for pkg in @mandate-protocol/sdk @mandate-protocol/mcp-middleware @mandate-protocol/verifier-api @mandate-protocol/cli @mandate-protocol/agent-adapters; do
+            echo "Publishing $pkg..."
+            npm publish --workspace="$pkg" --provenance --access public
+          done

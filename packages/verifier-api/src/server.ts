@@ -54,13 +54,42 @@ export async function startVerifierServer(
         ...(body && body.byteLength > 0 ? { body } : {}),
       });
 
-      const webRes = await app.fetch(webReq);
+      const abortController = new AbortController();
+      req.on("close", () => abortController.abort());
+      const reqWithSignal = new Request(webReq, { signal: abortController.signal });
+
+      const webRes = await app.fetch(reqWithSignal);
       res.statusCode = webRes.status;
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value);
       });
-      const resBuf = Buffer.from(await webRes.arrayBuffer());
-      res.end(resBuf);
+
+      const contentType = webRes.headers.get("content-type") ?? "";
+      if (webRes.body && contentType.includes("text/event-stream")) {
+        res.flushHeaders();
+        const reader = webRes.body.getReader();
+        const onClose = () => {
+          reader.cancel().catch(() => {});
+        };
+        res.once("close", onClose);
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) {
+              res.write(Buffer.from(value));
+            }
+          }
+        } catch {
+          // Client disconnected
+        } finally {
+          res.off("close", onClose);
+          res.end();
+        }
+      } else {
+        const resBuf = Buffer.from(await webRes.arrayBuffer());
+        res.end(resBuf);
+      }
     } catch (err) {
       res.statusCode = 500;
       res.setHeader("content-type", "application/json");

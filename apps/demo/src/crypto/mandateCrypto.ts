@@ -1,10 +1,13 @@
 import type {
   ActionRequestPayload,
   AuthMethod,
+  CurrencyCode,
   ExecutionReceiptPayload,
   MandatePayload,
   MandateScope,
   ReasonCode,
+  RecurringPeriod,
+  RevocationWebhookEvent,
   SignedActionRequest,
   SignedExecutionReceipt,
   SignedMandate,
@@ -12,6 +15,15 @@ import type {
   StepUpChallenge,
   VerificationStep,
 } from "../types/mandate";
+import {
+  buildRecurringBudget,
+  convertCurrencyConservative,
+  formatMoney,
+} from "../utils/budgetFx";
+import type {
+  StoredPasskeyCredential,
+  WebAuthnAssertionEnvelope,
+} from "./webauthnPasskey";
 
 const encoder = new TextEncoder();
 
@@ -145,82 +157,6 @@ export function isWebAuthnAvailable(): boolean {
   );
 }
 
-/** Real browser WebAuthn Passkey registration (ES256 / P-256) */
-export async function registerWebAuthnPasskey(userLabel = "human@mandate.local"): Promise<PasskeyRegistration> {
-  if (!isWebAuthnAvailable()) {
-    throw new Error("WebAuthn Passkeys require a secure context (HTTPS or localhost) with a platform authenticator.");
-  }
-  const challenge = new Uint8Array(32);
-  crypto.getRandomValues(challenge);
-  const userId = new Uint8Array(16);
-  crypto.getRandomValues(userId);
-
-  const credential = (await navigator.credentials.create({
-    publicKey: {
-      challenge,
-      rp: {
-        name: "Mandate Protocol v0.1",
-        id: window.location.hostname || "localhost",
-      },
-      user: {
-        id: userId,
-        name: userLabel,
-        displayName: "Mandate Vault Owner",
-      },
-      pubKeyCredParams: [{ alg: -7, type: "public-key" }], // ES256 (ECDSA P-256)
-      authenticatorSelection: {
-        userVerification: "preferred",
-        residentKey: "preferred",
-      },
-      timeout: 60000,
-      attestation: "none",
-    },
-  })) as PublicKeyCredential | null;
-
-  if (!credential) {
-    throw new Error("Passkey creation was cancelled.");
-  }
-
-  const rawIdCopy = new Uint8Array(new ArrayBuffer(credential.rawId.byteLength));
-  rawIdCopy.set(new Uint8Array(credential.rawId));
-
-  return {
-    credentialId: toBase64Url(rawIdCopy),
-    rawId: rawIdCopy,
-  };
-}
-
-/** Real browser WebAuthn assertion signing the SHA-256 hash of the mandate payload */
-export async function assertWebAuthnChallenge(
-  rawId: Uint8Array<ArrayBuffer>,
-  payloadHashBytes: Uint8Array<ArrayBuffer>
-): Promise<{
-  credential_id: string;
-  authenticator_data: string;
-  client_data_json: string;
-  signature: string;
-}> {
-  const assertion = (await navigator.credentials.get({
-    publicKey: {
-      challenge: payloadHashBytes,
-      allowCredentials: [{ id: rawId, type: "public-key" }],
-      userVerification: "preferred",
-      timeout: 60000,
-    },
-  })) as PublicKeyCredential | null;
-
-  if (!assertion) {
-    throw new Error("Passkey signing was cancelled.");
-  }
-  const response = assertion.response as AuthenticatorAssertionResponse;
-  return {
-    credential_id: toBase64Url(assertion.rawId),
-    authenticator_data: toBase64Url(response.authenticatorData),
-    client_data_json: toBase64Url(response.clientDataJSON),
-    signature: toBase64Url(response.signature),
-  };
-}
-
 export interface IssueMandateInput {
   agentName: string;
   scopes: MandateScope[];
@@ -229,6 +165,7 @@ export interface IssueMandateInput {
   targetAudience?: string;
   maxCalls?: number;
   ttlMinutes: number;
+  recurringPeriod?: RecurringPeriod | null;
   authMethod: AuthMethod;
   humanKey: {
     keyPair: CryptoKeyPair;
@@ -236,21 +173,36 @@ export interface IssueMandateInput {
     thumbprint: string;
   };
   passkey?: PasskeyRegistration | null;
+  passkeyCredential?: StoredPasskeyCredential | null;
+  webauthnEnvelope?: WebAuthnAssertionEnvelope | null;
 }
 
-/** Creates a fresh agent ECDSA P-256 keypair, embeds its public JWK in the mandate, and signs with the human key (and optionally WebAuthn Passkey). */
+/** Creates a fresh agent ECDSA P-256 keypair, embeds its public JWK in the mandate, and signs with the human key (and optionally verified WebAuthn Passkey). */
 export async function issueSignedMandate(input: IssueMandateInput): Promise<SignedMandate> {
   const agentKey = await generateEcdsaKeyPair();
   const now = new Date();
-  const expires = new Date(now.getTime() + input.ttlMinutes * 60 * 1000);
+  const recurringBudget = input.recurringPeriod
+    ? buildRecurringBudget(input.recurringPeriod, now)
+    : undefined;
+  const expires = recurringBudget
+    ? new Date(Math.max(now.getTime() + input.ttlMinutes * 60 * 1000, Date.parse(recurringBudget.next_reset_at)))
+    : new Date(now.getTime() + input.ttlMinutes * 60 * 1000);
+
+  const webauthnCredId =
+    input.webauthnEnvelope?.credential_id ??
+    input.passkeyCredential?.credentialId ??
+    input.passkey?.credentialId;
 
   const payload: MandatePayload = {
-    version: "0.2.0",
+    version: "0.5.0",
     mandate_id: randomId("mnd"),
-    issuer_auth_method: input.authMethod,
+    issuer_auth_method: input.webauthnEnvelope ? "webauthn-passkey" : input.authMethod,
     issuer_key_thumbprint: input.humanKey.thumbprint,
     issuer_public_jwk: input.humanKey.publicJwk,
-    webauthn_credential_id: input.authMethod === "webauthn-passkey" ? input.passkey?.credentialId : undefined,
+    webauthn_credential_id:
+      input.webauthnEnvelope || input.authMethod === "webauthn-passkey"
+        ? webauthnCredId
+        : undefined,
     agent_name: input.agentName.trim() || "autonomous-agent-v1",
     agent_key_thumbprint: agentKey.thumbprint,
     agent_public_jwk: agentKey.publicJwk,
@@ -261,30 +213,24 @@ export async function issueSignedMandate(input: IssueMandateInput): Promise<Sign
       : {}),
     ...(input.targetAudience ? { target_audience: input.targetAudience } : {}),
     ...(typeof input.maxCalls === "number" && input.maxCalls > 0 ? { max_calls: input.maxCalls } : {}),
+    ...(recurringBudget ? { recurring_budget: recurringBudget } : {}),
     currency: "EUR",
     issued_at: now.toISOString(),
     expires_at: expires.toISOString(),
     nonce: randomNonce(),
   };
 
-  let webauthnAssertion: SignedMandate["webauthn_assertion"] | undefined;
-  if (input.authMethod === "webauthn-passkey" && input.passkey) {
-    const hashBuf = await crypto.subtle.digest("SHA-256", encoder.encode(canonicalize(payload)));
-    const hashBytes = new Uint8Array(new ArrayBuffer(hashBuf.byteLength));
-    hashBytes.set(new Uint8Array(hashBuf));
-    webauthnAssertion = await assertWebAuthnChallenge(input.passkey.rawId, hashBytes);
-  }
-
   const humanSignature = await signCanonicalPayload(input.humanKey.keyPair.privateKey, payload);
 
   return {
     payload,
     human_signature: humanSignature,
-    webauthn_assertion: webauthnAssertion,
+    webauthn_assertion: input.webauthnEnvelope ?? undefined,
     runtime: {
       agentPrivateKey: agentKey.keyPair.privateKey,
       spent_cents: 0,
       revoked_at: null,
+      period_reset_at: recurringBudget?.next_reset_at,
     },
   };
 }
@@ -293,6 +239,7 @@ export interface BuildAgentActionInput {
   mandate: SignedMandate;
   actionScope: string;
   amountCents: number;
+  currency?: CurrencyCode;
   target: string;
   description: string;
   tamperPayload?: boolean;
@@ -306,7 +253,7 @@ export async function buildSignedAgentAction(input: BuildAgentActionInput): Prom
     mandate_id: input.mandate.payload.mandate_id,
     action_scope: input.actionScope,
     amount_cents: input.amountCents,
-    currency: "EUR",
+    currency: input.currency ?? "EUR",
     target: input.target,
     description: input.description,
     timestamp: new Date().toISOString(),
@@ -315,7 +262,6 @@ export async function buildSignedAgentAction(input: BuildAgentActionInput): Prom
 
   const agentSignature = await signCanonicalPayload(input.mandate.runtime.agentPrivateKey, payload);
 
-  // If tamper mode is enabled, mutate the payload in transit AFTER signing so ECDSA verify genuinely fails
   const finalPayload: ActionRequestPayload = input.tamperPayload
     ? {
         ...payload,
@@ -344,7 +290,7 @@ export interface VerifierContext {
   usedStepUpChallengeIds?: Set<string>;
 }
 
-/** Edge Verifier Engine: validates cryptographic & policy checks (including Passkey Step-Up) and signs an ExecutionReceipt. */
+/** Edge Verifier Engine: validates cryptographic & policy checks (including Recurring Budget, Multi-Currency FX & Passkey Step-Up) and signs an ExecutionReceipt. */
 export async function verifyAgentAction(
   mandate: SignedMandate,
   request: SignedActionRequest,
@@ -384,6 +330,24 @@ export async function verifyAgentAction(
       });
     }
   };
+
+  // Multi-currency conservative FX conversion (rounds UP in human's favour)
+  const fx = convertCurrencyConservative(
+    request.payload.amount_cents,
+    request.payload.currency,
+    mandate.payload.currency
+  );
+  const effectiveAmountCents = fx.convertedCents;
+
+  // Recurring budget period reset check
+  let effectiveSpentCents = mandate.runtime.spent_cents;
+  if (
+    mandate.payload.recurring_budget &&
+    mandate.runtime.period_reset_at &&
+    Date.now() >= Date.parse(mandate.runtime.period_reset_at)
+  ) {
+    effectiveSpentCents = 0;
+  }
 
   // 1. Human Mandate Signature (real WebCrypto ECDSA P-256 verify)
   const t1 = performance.now();
@@ -537,11 +501,14 @@ export async function verifyAgentAction(
       ]);
     } else {
       const secsLeft = Math.max(0, Math.floor((expiresMs - nowMs) / 1000));
+      const recurringNote = mandate.payload.recurring_budget
+        ? ` · Recurring (${mandate.payload.recurring_budget.reset_label})`
+        : "";
       checks.push({
         id: "TTL_EXPIRY_CHECK",
         label: "Mandate TTL Expiry",
         status: "PASS",
-        detail: `Valid (${Math.floor(secsLeft / 60)}m ${secsLeft % 60}s remaining)`,
+        detail: `Valid (${Math.floor(secsLeft / 60)}m ${secsLeft % 60}s remaining${recurringNote})`,
         duration_ms: Number(d5.toFixed(2)),
       });
     }
@@ -572,23 +539,27 @@ export async function verifyAgentAction(
     }
   }
 
-  // 7. Spend Budget Check & 8. Passkey Step-Up Threshold Check
-  let updatedSpentCents = mandate.runtime.spent_cents;
+  // 7. Spend Budget Check (FX-aware + recurring-period-aware)
+  let updatedSpentCents = effectiveSpentCents;
   let stepUpChallenge: StepUpChallenge | undefined;
   let consumedStepUpChallengeId: string | null = null;
   let projectedSpendReady = false;
-  let projectedSpent = mandate.runtime.spent_cents;
+  let projectedSpent = effectiveSpentCents;
 
   if (decision === "ALLOWED") {
     const t7 = performance.now();
-    projectedSpent = mandate.runtime.spent_cents + request.payload.amount_cents;
+    projectedSpent = effectiveSpentCents + effectiveAmountCents;
     const d7 = performance.now() - t7;
+    const fxNote = fx.isCrossCurrency ? ` [${fx.summaryText}]` : "";
+    const recurringNote = mandate.payload.recurring_budget
+      ? ` (${mandate.payload.recurring_budget.period} window)`
+      : "";
     if (projectedSpent > mandate.payload.max_spend_cents) {
-      const remaining = Math.max(0, mandate.payload.max_spend_cents - mandate.runtime.spent_cents);
+      const remaining = Math.max(0, mandate.payload.max_spend_cents - effectiveSpentCents);
       fail(
         "SPEND_BUDGET_CHECK",
         "Cumulative Spend Limit",
-        `Requested €${(request.payload.amount_cents / 100).toFixed(2)} exceeds remaining budget €${(remaining / 100).toFixed(2)} (cap €${(mandate.payload.max_spend_cents / 100).toFixed(2)}).`,
+        `Requested ${formatMoney(effectiveAmountCents, mandate.payload.currency)}${fxNote} exceeds remaining budget ${formatMoney(remaining, mandate.payload.currency)} (cap ${formatMoney(mandate.payload.max_spend_cents, mandate.payload.currency)}${recurringNote}).`,
         "AMOUNT_EXCEEDED",
         d7
       );
@@ -599,7 +570,7 @@ export async function verifyAgentAction(
         id: "SPEND_BUDGET_CHECK",
         label: "Cumulative Spend Limit",
         status: "PASS",
-        detail: `Within cap: €${(request.payload.amount_cents / 100).toFixed(2)} · €${(remainingAfter / 100).toFixed(2)} remaining of €${(mandate.payload.max_spend_cents / 100).toFixed(2)}`,
+        detail: `Within cap: ${formatMoney(effectiveAmountCents, mandate.payload.currency)}${fxNote} · ${formatMoney(remainingAfter, mandate.payload.currency)} remaining of ${formatMoney(mandate.payload.max_spend_cents, mandate.payload.currency)}${recurringNote}`,
         duration_ms: Number(d7.toFixed(2)),
       });
     }
@@ -609,7 +580,7 @@ export async function verifyAgentAction(
   if (decision === "ALLOWED" && projectedSpendReady) {
     const threshold = mandate.payload.step_up_threshold_cents ?? 0;
     const t8 = performance.now();
-    if (threshold > 0 && request.payload.amount_cents > threshold) {
+    if (threshold > 0 && effectiveAmountCents > threshold) {
       const approval = ctx.stepUpApproval;
       const alreadyUsed =
         approval && ctx.usedStepUpChallengeIds?.has(approval.challenge.challenge_id);
@@ -617,7 +588,7 @@ export async function verifyAgentAction(
         approval &&
         approval.challenge.mandate_id === mandate.payload.mandate_id &&
         approval.challenge.request_id === request.payload.request_id &&
-        approval.challenge.amount_cents === request.payload.amount_cents &&
+        approval.challenge.amount_cents === effectiveAmountCents &&
         approval.challenge.action_scope === request.payload.action_scope &&
         Date.now() < Date.parse(approval.challenge.expires_at);
 
@@ -631,11 +602,15 @@ export async function verifyAgentAction(
         if (stepUpSigOk) {
           updatedSpentCents = projectedSpent;
           consumedStepUpChallengeId = approval.challenge.challenge_id;
+          const modeLabel =
+            approval.approval_mode === "webauthn-passkey" && approval.webauthn_proof
+              ? `WebAuthn Passkey verified (signCount ${approval.webauthn_proof.signCount}, UV+UP)`
+              : `Simulated local key ${approval.human_key_thumbprint}`;
           checks.push({
             id: "STEP_UP_THRESHOLD_CHECK",
             label: "Human Passkey Step-Up Approval",
             status: "PASS",
-            detail: `Single-use challenge ${approval.challenge.challenge_id} signed by human key ${approval.human_key_thumbprint}`,
+            detail: `Single-use challenge ${approval.challenge.challenge_id} approved · ${modeLabel}`,
             duration_ms: Number(d8.toFixed(2)),
           });
         } else {
@@ -655,9 +630,16 @@ export async function verifyAgentAction(
           mandate_id: mandate.payload.mandate_id,
           request_id: request.payload.request_id,
           action_scope: request.payload.action_scope,
-          amount_cents: request.payload.amount_cents,
+          amount_cents: effectiveAmountCents,
           threshold_cents: threshold,
-          currency: "EUR",
+          currency: mandate.payload.currency,
+          ...(fx.isCrossCurrency
+            ? {
+                original_amount_cents: fx.originalCents,
+                original_currency: fx.originalCurrency,
+                fx_rate: fx.rate,
+              }
+            : {}),
           target: request.payload.target,
           description: request.payload.description,
           nonce: randomNonce(),
@@ -667,7 +649,7 @@ export async function verifyAgentAction(
         fail(
           "STEP_UP_THRESHOLD_CHECK",
           "Human Passkey Step-Up Approval",
-          `Amount €${(request.payload.amount_cents / 100).toFixed(2)} exceeds €${(threshold / 100).toFixed(2)} step-up threshold — awaiting single-use human signature (${stepUpChallenge.challenge_id}).`,
+          `Amount ${formatMoney(effectiveAmountCents, mandate.payload.currency)} exceeds ${formatMoney(threshold, mandate.payload.currency)} step-up threshold — awaiting single-use human Passkey approval (${stepUpChallenge.challenge_id}).`,
           "STEP_UP_REQUIRED",
           d8
         );
@@ -680,7 +662,7 @@ export async function verifyAgentAction(
           id: "STEP_UP_THRESHOLD_CHECK",
           label: "Human Passkey Step-Up Approval",
           status: "PASS",
-          detail: `€${(request.payload.amount_cents / 100).toFixed(2)} is within €${(threshold / 100).toFixed(2)} auto-approve threshold`,
+          detail: `${formatMoney(effectiveAmountCents, mandate.payload.currency)} is within ${formatMoney(threshold, mandate.payload.currency)} auto-approve threshold`,
           duration_ms: Number(d8.toFixed(2)),
         });
       }
@@ -691,7 +673,7 @@ export async function verifyAgentAction(
   const remainingBudgetCents = Math.max(0, mandate.payload.max_spend_cents - updatedSpentCents);
 
   const receiptPayload: ExecutionReceiptPayload = {
-    version: "0.2.0",
+    version: "0.5.0",
     receipt_id: randomId("rcpt"),
     decision,
     reason_code: reasonCode,
@@ -699,8 +681,15 @@ export async function verifyAgentAction(
     request_id: request.payload.request_id,
     agent_name: mandate.payload.agent_name,
     action_scope: request.payload.action_scope,
-    amount_cents: request.payload.amount_cents,
-    currency: "EUR",
+    amount_cents: effectiveAmountCents,
+    currency: mandate.payload.currency,
+    ...(fx.isCrossCurrency
+      ? {
+          original_amount_cents: fx.originalCents,
+          original_currency: fx.originalCurrency,
+          fx_rate: fx.rate,
+        }
+      : {}),
     remaining_budget_cents: remainingBudgetCents,
     request_nonce: request.payload.nonce,
     ...(consumedStepUpChallengeId ? { step_up_challenge_id: consumedStepUpChallengeId } : {}),
@@ -731,6 +720,28 @@ export async function verifyAgentAction(
     consumedNonce: decision === "ALLOWED" ? request.payload.nonce : null,
     ...(stepUpChallenge ? { stepUpChallenge } : {}),
     consumedStepUpChallengeId,
+  };
+}
+
+export async function signRevocationWebhook(
+  mandate: SignedMandate,
+  verifierKey: { keyPair: CryptoKeyPair; thumbprint: string }
+): Promise<RevocationWebhookEvent> {
+  const revokedAt = new Date().toISOString();
+  const eventBody = {
+    event: "mandate.revoked" as const,
+    mandate_id: mandate.payload.mandate_id,
+    agent_name: mandate.payload.agent_name,
+    revoked_at: revokedAt,
+    issuer_key_thumbprint: mandate.payload.issuer_key_thumbprint,
+  };
+  const signature = await signCanonicalPayload(verifierKey.keyPair.privateKey, eventBody);
+  return {
+    id: randomId("whk"),
+    ...eventBody,
+    webhook_signature: signature,
+    source: "local-kill-switch",
+    delivery_status: "VERIFIED",
   };
 }
 

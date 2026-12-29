@@ -1,0 +1,71 @@
+name: Publish Python SDK to PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check-gate:
+    name: Check PyPI publishing gate
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.gate.outputs.enabled }}
+    steps:
+      - id: gate
+        env:
+          PYPI_ENABLED: ${{ vars.PYPI_ENABLED }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$PYPI_ENABLED" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping PyPI publish because repository variable PYPI_ENABLED is not set to 'true'. See docs/PUBLISHING.md."
+          fi
+
+  build:
+    name: Build and test mandate-protocol sdist & wheel
+    needs: check-gate
+    if: needs.check-gate.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Python SDK tests
+        run: |
+          python3 -m pip install --disable-pip-version-check cryptography build
+          python3 -m unittest discover -s packages/sdk-py/tests -v
+
+      - name: Build sdist and wheel
+        working-directory: packages/sdk-py
+        run: python3 -m build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: packages/sdk-py/dist/
+
+  publish:
+    name: Publish to PyPI via Trusted Publishing
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/mandate-protocol
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1

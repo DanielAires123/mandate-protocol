@@ -1,7 +1,28 @@
 {
   "name": "@mandate-protocol/sdk",
-  "version": "0.4.0",
-  "description": "Mandate Protocol v0.2.0 — Signed Human-to-Agent Cryptographic Delegation SDK (Web Crypto, zero runtime dependencies)",
+  "version": "0.5.0",
+  "description": "Mandate Protocol v0.5.0 — Cryptographic Human-to-Agent Delegation SDK (Web Crypto, zero runtime dependencies)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DanielAires123/mandate-protocol.git",
+    "directory": "packages/sdk-ts"
+  },
+  "homepage": "https://github.com/DanielAires123/mandate-protocol#readme",
+  "bugs": {
+    "url": "https://github.com/DanielAires123/mandate-protocol/issues"
+  },
+  "keywords": [
+    "mandate-protocol",
+    "ai-agents",
+    "delegation",
+    "cryptography",
+    "webauthn",
+    "passkeys",
+    "ed25519",
+    "mcp",
+    "security"
+  ],
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -10,6 +31,15 @@
       "types": "./dist/src/index.d.ts",
       "import": "./dist/src/index.js"
     }
+  },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

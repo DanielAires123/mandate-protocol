@@ -1,6 +1,6 @@
-# mandate-protocol (Python SDK v0.4.0)
+# mandate-protocol (Python SDK v0.5.0)
 
-Native Python SDK for **Mandate Protocol** — cryptographic human-to-agent delegation built for LangChain, CrewAI, AutoGen, and FastMCP.
+Native Python SDK for **Mandate Protocol** — cryptographic human-to-agent delegation built for OpenAI, Anthropic, LangChain, CrewAI, AutoGen, and FastMCP.
 
 100% wire-compatible and cryptographically interoperable with `@mandate-protocol/sdk` (TypeScript) and the Mandate v0.1 specification test vectors.
 
@@ -11,6 +11,7 @@ Native Python SDK for **Mandate Protocol** — cryptographic human-to-agent dele
 - **Privacy-Preserving Pairwise Subjects:** `derive_pairwise_subject` (`did:mandate:pwh:...`)
 - **Anti-Prompt-Injection Intent Hashing:** `compute_intent_hash`
 - **Mandate Signing, Verification & Attenuation:** `sign_mandate`, `verify_mandate`, `verify_attenuation`, `sign_agent_request`, `verify_agent_request`
+- **Drop-In Framework Adapters (`mandate_protocol.adapters`):** one-line guards for OpenAI tool calls, Anthropic `tool_use`, LangChain tools, and FastMCP / MCP Python SDK servers
 - **Plain-English Mandate Translator:** `describe_mandate`
 
 ## Running Tests

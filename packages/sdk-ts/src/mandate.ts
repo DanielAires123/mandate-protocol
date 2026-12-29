@@ -8,11 +8,15 @@ import {
   verifyWebAuthnAssertion,
 } from "./crypto.js";
 import { verifyDelegationChain } from "./delegation.js";
+import { resolveAmountInTargetCurrency } from "./fx.js";
 import {
+  checkRecurringBudget,
   checkVelocityLimit,
+  getRecurringBudgetPeriod,
   minorUnitsToNumber,
   parseDecimalToMinorUnits,
   resolveExactAmount,
+  validateRecurringBudget,
   verifyPolicyFirewall,
 } from "./policy.js";
 import type {
@@ -413,6 +417,16 @@ export async function verifyExecutionReceipt(
   receipt: SignedExecutionReceipt,
   expectedVerifierPublicKey?: string,
 ): Promise<boolean> {
+  if (
+    !receipt ||
+    typeof receipt !== "object" ||
+    !receipt.payload ||
+    typeof receipt.payload !== "object" ||
+    typeof receipt.verifierSignature !== "string" ||
+    typeof receipt.verifierPublicKey !== "string"
+  ) {
+    return false;
+  }
   if (expectedVerifierPublicKey && receipt.verifierPublicKey !== expectedVerifierPublicKey) {
     return false;
   }
@@ -724,6 +738,23 @@ export async function verifyAgentRequest(
     );
   }
 
+  // 10a. Currency & optional signed FX conversion into mandate currency
+  const currentUsage = store ? await store.getUsage(mp.jti) : { spent: 0, calls: 0 };
+  const fxAmtRes = await resolveAmountInTargetCurrency({
+    reqAmtMinorUnits: reqAmt.minorUnits,
+    ...(rp.currency !== undefined ? { reqCurrency: rp.currency } : {}),
+    ...(mp.currency !== undefined ? { targetCurrency: mp.currency } : {}),
+    ...(mp.policy?.fx !== undefined ? { fxPolicy: mp.policy.fx } : {}),
+    ...(options.fxRateTable !== undefined ? { fxRateTable: options.fxRateTable } : {}),
+    ...(options.trustedFxIssuers !== undefined ? { trustedFxIssuers: options.trustedFxIssuers } : {}),
+    now,
+  });
+  if (!fxAmtRes.ok) {
+    return buildResult("DENY", fxAmtRes.errorCode, fxAmtRes.reason, { usage: currentUsage });
+  }
+  const effectiveAmtMinorUnits = fxAmtRes.minorUnits;
+  const effectiveAmtNumeric = fxAmtRes.numeric;
+
   // 10b. Prompt-Injection Policy Firewall (intentHash, UTC hours, step-up proof, geo-fence)
   const policyRes = await verifyPolicyFirewall({
     policy: mp.policy,
@@ -731,7 +762,7 @@ export async function verifyAgentRequest(
     mandateJti: mp.jti,
     trustedHumanKey,
     now,
-    effectiveAmountMinorUnits: reqAmt.minorUnits,
+    effectiveAmountMinorUnits: effectiveAmtMinorUnits,
     expectedAction: options.expectedAction ?? rp.action,
     expectedTarget: options.expectedTarget ?? rp.target,
     ...(options.expectedIntentParams !== undefined ? { expectedIntentParams: options.expectedIntentParams } : {}),
@@ -743,8 +774,6 @@ export async function verifyAgentRequest(
   }
 
   // 11. Call count & cumulative monetary spend check (exact integer minor units)
-  const currentUsage = store ? await store.getUsage(mp.jti) : { spent: 0, calls: 0 };
-
   if (mp.maxCalls !== undefined && currentUsage.calls + 1 > mp.maxCalls) {
     return buildResult(
       "DENY",
@@ -754,32 +783,15 @@ export async function verifyAgentRequest(
     );
   }
 
-  if (mp.currency && rp.currency && rp.currency.toUpperCase() !== mp.currency.toUpperCase()) {
-    return buildResult(
-      "DENY",
-      "CURRENCY_MISMATCH",
-      `Request currency "${rp.currency}" does not match mandate currency "${mp.currency}"`,
-      { usage: currentUsage },
-    );
-  }
-  if (mp.currency && reqAmt.minorUnits > 0n && !rp.currency) {
-    return buildResult(
-      "DENY",
-      "CURRENCY_MISMATCH",
-      `Request must specify currency "${mp.currency}" for monetary actions`,
-      { usage: currentUsage },
-    );
-  }
-
   if (maxAmt.hasAmount) {
     const spentMinor = parseDecimalToMinorUnits(currentUsage.spent);
-    const projectedMinor = spentMinor + reqAmt.minorUnits;
+    const projectedMinor = spentMinor + effectiveAmtMinorUnits;
     if (projectedMinor > maxAmt.minorUnits) {
       const remaining = Math.max(0, minorUnitsToNumber(maxAmt.minorUnits - spentMinor));
       return buildResult(
         "DENY",
         "AMOUNT_EXCEEDED",
-        `Amount ${reqAmt.numeric} exceeds remaining mandate budget (spent ${currentUsage.spent} + ${reqAmt.numeric} > max ${maxAmt.numeric})`,
+        `Amount ${effectiveAmtNumeric} exceeds remaining mandate budget (spent ${currentUsage.spent} + ${effectiveAmtNumeric} > max ${maxAmt.numeric})`,
         { usage: currentUsage, remainingBudget: remaining },
       );
     }
@@ -790,28 +802,61 @@ export async function verifyAgentRequest(
     const velEvents = store?.getVelocityEvents
       ? await store.getVelocityEvents(mp.jti, now - mp.policy.velocity.windowSeconds)
       : [];
-    const velRes = checkVelocityLimit(mp.policy.velocity, velEvents, reqAmt.minorUnits, now);
+    const velRes = checkVelocityLimit(mp.policy.velocity, velEvents, effectiveAmtMinorUnits, now);
     if (!velRes.ok) {
       return buildResult("DENY", velRes.errorCode, velRes.reason, { usage: currentUsage });
     }
   }
 
+  // 11c. Calendar-aligned recurring budget check (before committing nonce or usage)
+  let recurringCommit: { periodKey: string; amountNumeric: number } | undefined;
+  if (mp.policy?.recurringBudget) {
+    const validatedRb = validateRecurringBudget(mp.policy.recurringBudget);
+    if (!validatedRb.ok) {
+      return buildResult("DENY", "INVALID_MANDATE", validatedRb.reason, { usage: currentUsage });
+    }
+    const rbAmtRes = await resolveAmountInTargetCurrency({
+      reqAmtMinorUnits: reqAmt.minorUnits,
+      ...(rp.currency !== undefined ? { reqCurrency: rp.currency } : {}),
+      targetCurrency: validatedRb.currency,
+      ...(mp.policy.fx !== undefined ? { fxPolicy: mp.policy.fx } : {}),
+      ...(options.fxRateTable !== undefined ? { fxRateTable: options.fxRateTable } : {}),
+      ...(options.trustedFxIssuers !== undefined ? { trustedFxIssuers: options.trustedFxIssuers } : {}),
+      now,
+    });
+    if (!rbAmtRes.ok) {
+      return buildResult("DENY", rbAmtRes.errorCode, rbAmtRes.reason, { usage: currentUsage });
+    }
+    const period = getRecurringBudgetPeriod(mp.policy.recurringBudget, now);
+    const periodUsage = store?.getPeriodUsage
+      ? await store.getPeriodUsage(mp.jti, period.periodKey)
+      : { spent: 0, calls: 0 };
+    const rbRes = checkRecurringBudget(mp.policy.recurringBudget, periodUsage, rbAmtRes.minorUnits, now);
+    if (!rbRes.ok) {
+      return buildResult("DENY", rbRes.errorCode, rbRes.reason, { usage: currentUsage });
+    }
+    recurringCommit = { periodKey: period.periodKey, amountNumeric: rbAmtRes.numeric };
+  }
+
   // 12. Commit nonce & usage to store
   let updatedUsage: MandateUsage = {
-    spent: minorUnitsToNumber(parseDecimalToMinorUnits(currentUsage.spent) + reqAmt.minorUnits),
+    spent: minorUnitsToNumber(parseDecimalToMinorUnits(currentUsage.spent) + effectiveAmtMinorUnits),
     calls: currentUsage.calls + 1,
     lastUsedAt: now,
   };
   if (store) {
     const ttl = Math.max(60, mp.exp - now + maxSkew);
     await store.recordNonce(mp.jti, rp.nonce, ttl);
-    updatedUsage = await store.recordUsage(mp.jti, reqAmt.numeric, 1);
+    updatedUsage = await store.recordUsage(mp.jti, effectiveAmtNumeric, 1);
     if (mp.policy?.velocity && store.recordVelocityEvent) {
       await store.recordVelocityEvent(
         mp.jti,
-        { timestamp: now, amount: reqAmt.numeric },
+        { timestamp: now, amount: effectiveAmtNumeric },
         now - mp.policy.velocity.windowSeconds,
       );
+    }
+    if (recurringCommit && store.recordPeriodUsage) {
+      await store.recordPeriodUsage(mp.jti, recurringCommit.periodKey, recurringCommit.amountNumeric, 1);
     }
   }
 

@@ -8,11 +8,14 @@ import {
   Network,
   KeyRound,
   AlertTriangle,
+  Store,
+  Smartphone,
 } from "lucide-react";
 
 export type ActiveTab =
   | "wallet"
   | "sandbox"
+  | "merchant"
   | "delegation"
   | "attack-lab"
   | "ledger"
@@ -43,7 +46,7 @@ export function Header({
           </div>
           <div>
             <div className="brand-title">
-              Mandate Studio <span className="version-pill">v0.4.0</span>
+              Mandate Studio <span className="version-pill">v0.5.0</span>
             </div>
             <div className="brand-subtitle">
               Cryptographic Human-to-Agent Delegation &amp; Red Team Lab
@@ -61,7 +64,6 @@ export function Header({
           >
             <Wallet size={14} />
             Wallet View
-            <span className="tab-new-pill">New</span>
           </button>
           <button
             type="button"
@@ -72,6 +74,17 @@ export function Header({
           >
             <ShieldCheck size={14} />
             Mandate Studio
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "merchant"}
+            className={`nav-tab ${activeTab === "merchant" ? "active" : ""}`}
+            onClick={() => onTabChange("merchant")}
+          >
+            <Store size={14} />
+            Merchant
+            <span className="tab-new-pill">New</span>
           </button>
           <button
             type="button"
@@ -128,21 +141,28 @@ export function Header({
           </button>
         </nav>
 
-        <div
-          className={`crypto-pill ${chainValid ? "" : "tampered"}`}
-          title={
-            humanKeyThumbprint
-              ? `Real browser WebCrypto ECDSA P-256 key ${humanKeyThumbprint}`
-              : "Initializing WebCrypto"
-          }
-        >
-          <span className={`pulse-dot ${chainValid ? "" : "danger"}`} />
-          {chainValid ? <KeyRound size={12} /> : <AlertTriangle size={12} />}
-          <span>
-            {humanKeyThumbprint
-              ? `v0.4.0 · WebCrypto Active · ${chainValid ? "Chain Verified" : "Chain Tampered"}`
-              : "Initializing WebCrypto…"}
-          </span>
+        <div className="header-right-actions">
+          <a href="./wallet/" className="wallet-pwa-link">
+            <Smartphone size={13} />
+            <span>Wallet PWA ↗</span>
+          </a>
+
+          <div
+            className={`crypto-pill ${chainValid ? "" : "tampered"}`}
+            title={
+              humanKeyThumbprint
+                ? `Real browser WebCrypto ECDSA P-256 key ${humanKeyThumbprint}`
+                : "Initializing WebCrypto"
+            }
+          >
+            <span className={`pulse-dot ${chainValid ? "" : "danger"}`} />
+            {chainValid ? <KeyRound size={12} /> : <AlertTriangle size={12} />}
+            <span>
+              {humanKeyThumbprint
+                ? `v0.5.0 · WebCrypto Active · ${chainValid ? "Chain Verified" : "Chain Tampered"}`
+                : "Initializing WebCrypto…"}
+            </span>
+          </div>
         </div>
       </div>
     </header>

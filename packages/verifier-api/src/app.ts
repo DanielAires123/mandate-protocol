@@ -7,14 +7,18 @@ import {
   buildRevocationWebhookEvent,
   decodeMandateHeaders,
   encodeReceiptHeader,
+  formatMinorUnitsToDecimal,
   generateVerifierKeyPair,
+  parseDecimalToMinorUnits,
   signMandateWebhook,
   verifyAgentRequest,
   verifyDelegationChain,
   verifyExecutionReceipt,
   verifyLedger,
+  type FxRateTable,
   type KeyPairBundle,
   type ReceiptLedgerEntry,
+  type RevocationRecord,
   type SignedAgentRequest,
   type SignedExecutionReceipt,
   type SignedMandate,
@@ -113,6 +117,18 @@ export interface VerifierAppOptions {
   checkRemoteRevocation?: (url: string, jti: string) => Promise<boolean>;
   /** DANGEROUS: allow requests when revocation status cannot be determined (default false) */
   allowRevocationFailOpen?: boolean;
+  /** Optional default signed FX rate table for cross-currency mandates */
+  fxRateTable?: FxRateTable;
+  /**
+   * Trusted FX issuers: maps FX issuer -> public key (base64url SPKI or PEM),
+   * or FX issuer -> { [kid]: publicKey }. Never accepted from caller request bodies.
+   */
+  trustedFxIssuers?: Record<string, string | Record<string, string>>;
+  /**
+   * Optional Bearer API key protecting `/v1/merchant/*` endpoints (compared in constant time).
+   * If omitted or empty, merchant endpoints are open (dev mode).
+   */
+  merchantApiKey?: string;
 }
 
 export interface VerifierApp {
@@ -138,7 +154,7 @@ function jsonResponse(
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": corsOrigin,
       "access-control-allow-methods": "GET, POST, OPTIONS",
-      "access-control-allow-headers": "content-type, x-mandate, x-mandate-request, x-mandate-chain, x-mandate-token, x-mandate-proof",
+      "access-control-allow-headers": "authorization, content-type, x-mandate, x-mandate-request, x-mandate-chain, x-mandate-token, x-mandate-proof",
       "access-control-expose-headers": "x-mandate-receipt",
       ...(extraHeaders ?? {}),
     },
@@ -162,21 +178,78 @@ function statusForDeny(errorCode?: string): number {
       return 400;
     case "REPLAY_DETECTED":
       return 409;
+    case "RECURRING_BUDGET_EXCEEDED":
+      return 402;
     case "VELOCITY_LIMIT_EXCEEDED":
       return 429;
     case "REVOCATION_CHECK_FAILED":
     case "REVOCATION_UNAVAILABLE":
+    case "FX_RATE_UNAVAILABLE":
       return 503;
     default:
       return 403;
   }
 }
 
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+type MerchantSseEvent =
+  | {
+      type: "receipt";
+      audience: string;
+      data: {
+        index: number;
+        entryHash: string;
+        prevHash: string;
+        audience: string;
+        receipt: SignedExecutionReceipt;
+      };
+    }
+  | {
+      type: "revocation";
+      data: RevocationRecord;
+    };
+
 export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp {
   const store = options.store ?? new InMemoryMandateStore();
   const ledger = options.ledger ?? new ReceiptLedger();
+  const receiptAudiences = new Map<string, string>();
+  const sseSubscribers = new Set<(event: MerchantSseEvent) => void>();
+
+  const emitMerchantEvent = (event: MerchantSseEvent): void => {
+    for (const listener of sseSubscribers) {
+      try {
+        listener(event);
+      } catch {
+        // Ignore broken subscriber listeners
+      }
+    }
+  };
+
+  const isMerchantAuthorized = (request: Request): boolean => {
+    const apiKey = options.merchantApiKey;
+    if (!apiKey || apiKey.length === 0) {
+      // Dev mode: merchant endpoints are open when merchantApiKey is unset
+      return true;
+    }
+    const authHeader = request.headers.get("authorization");
+    if (!authHeader) return false;
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    if (!match || !match[1]) return false;
+    return timingSafeStringEqual(match[1], apiKey);
+  };
   const keyRegistry = options.keyRegistry ?? new KeyRegistry();
-  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.4.0";
+  const verifierId = options.verifierId ?? "mandate-verifier-cloud-v0.5.0";
   const webhookRegistry = options.webhookRegistry ?? new WebhookRegistry();
   const deliverWebhook: WebhookDeliverFn =
     options.deliverWebhook ??
@@ -239,7 +312,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         {
           status: "ok",
           version: "0.1",
-          sdkVersion: "0.4.0",
+          sdkVersion: "0.5.0",
           verifierId,
           verifierPublicKey: kp.publicKeyBase64Url,
           ledgerSize: ledger.size(),
@@ -330,6 +403,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         expectedCurrency?: string;
         expectedCountry?: string;
         expectedIntentParams?: Record<string, unknown>;
+        fxRateTable?: FxRateTable;
       } = {};
 
       const contentType = request.headers.get("content-type") ?? "";
@@ -371,13 +445,28 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         ...(body.expectedCountry ? { expectedCountry: body.expectedCountry } : {}),
         ...(body.expectedIntentParams !== undefined ? { expectedIntentParams: body.expectedIntentParams } : {}),
         ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
+        ...((body.fxRateTable ?? options.fxRateTable) ? { fxRateTable: body.fxRateTable ?? options.fxRateTable } : {}),
+        ...(options.trustedFxIssuers ? { trustedFxIssuers: options.trustedFxIssuers } : {}),
         verifierKeyPair: kp,
         verifierId,
       });
 
       if (result.receipt) {
         store.saveReceipt(result.receipt);
-        await ledger.append(result.receipt);
+        const entry = await ledger.append(result.receipt);
+        const receiptAud = mandate?.payload?.aud ?? options.audience ?? "";
+        receiptAudiences.set(result.receipt.payload.receiptId, receiptAud);
+        emitMerchantEvent({
+          type: "receipt",
+          audience: receiptAud,
+          data: {
+            index: entry.index,
+            entryHash: entry.entryHash,
+            prevHash: entry.prevHash,
+            audience: receiptAud,
+            receipt: entry.receipt,
+          },
+        });
       }
 
       const extraHeaders: Record<string, string> = {};
@@ -403,6 +492,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         expectedCurrency?: string;
         expectedCountry?: string;
         expectedIntentParams?: Record<string, unknown>;
+        fxRateTable?: FxRateTable;
       };
       try {
         body = (await request.json()) as typeof body;
@@ -439,13 +529,28 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
         ...(body.expectedCountry ? { expectedCountry: body.expectedCountry } : {}),
         ...(body.expectedIntentParams !== undefined ? { expectedIntentParams: body.expectedIntentParams } : {}),
         ...(options.webauthnOptions ? { webauthnOptions: options.webauthnOptions } : {}),
+        ...((body.fxRateTable ?? options.fxRateTable) ? { fxRateTable: body.fxRateTable ?? options.fxRateTable } : {}),
+        ...(options.trustedFxIssuers ? { trustedFxIssuers: options.trustedFxIssuers } : {}),
         verifierKeyPair: kp,
         verifierId,
       });
 
       if (result.receipt) {
         store.saveReceipt(result.receipt);
-        await ledger.append(result.receipt);
+        const entry = await ledger.append(result.receipt);
+        const receiptAud = rootMandate?.payload?.aud ?? options.audience ?? "";
+        receiptAudiences.set(result.receipt.payload.receiptId, receiptAud);
+        emitMerchantEvent({
+          type: "receipt",
+          audience: receiptAud,
+          data: {
+            index: entry.index,
+            entryHash: entry.entryHash,
+            prevHash: entry.prevHash,
+            audience: receiptAud,
+            receipt: entry.receipt,
+          },
+        });
       }
 
       const extraHeaders: Record<string, string> = {};
@@ -549,6 +654,7 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
       }
 
       const record = store.revoke(body.jti, body.reason, body.revokedBy);
+      emitMerchantEvent({ type: "revocation", data: record });
       const subscribers = webhookRegistry.getSubscribersFor("mandate.revoked");
       const webhookDeliveries: WebhookDeliveryResult[] = [];
       if (subscribers.length > 0) {
@@ -766,6 +872,195 @@ export function createVerifierApp(options: VerifierAppOptions = {}): VerifierApp
           ? 403
           : 401;
       return jsonResponse(result, status, corsOrigin);
+    }
+
+    // Merchant Dashboard API (/v1/merchant/*)
+    // Protected by optional Bearer token (options.merchantApiKey, constant-time compared).
+    // If options.merchantApiKey is unset, endpoints are open (dev mode).
+    if (pathname.startsWith("/v1/merchant/")) {
+      if (!isMerchantAuthorized(request)) {
+        return jsonResponse(
+          { error: "Unauthorized: valid Bearer API key required" },
+          401,
+          corsOrigin,
+          { "www-authenticate": 'Bearer realm="mandate-merchant-api"' },
+        );
+      }
+
+      // GET /v1/merchant/receipts?audience=&decision=&since=&limit=&offset=
+      if (request.method === "GET" && pathname === "/v1/merchant/receipts") {
+        const audienceFilter = url.searchParams.get("audience") || undefined;
+        const decisionParam = url.searchParams.get("decision");
+        const decisionFilter =
+          decisionParam === "ALLOW" || decisionParam === "DENY" ? decisionParam : undefined;
+        const sinceParam = url.searchParams.get("since");
+        let sinceTs: number | undefined;
+        if (sinceParam !== null && sinceParam.trim() !== "") {
+          const parsed = Number(sinceParam);
+          if (!Number.isFinite(parsed) || parsed < 0) {
+            return jsonResponse({ error: "Invalid 'since' query parameter" }, 400, corsOrigin);
+          }
+          sinceTs = parsed;
+        }
+        const limitParam = url.searchParams.get("limit");
+        let limit = 50;
+        if (limitParam !== null && limitParam.trim() !== "") {
+          const parsed = Number(limitParam);
+          if (!Number.isInteger(parsed) || parsed < 1) {
+            return jsonResponse({ error: "Invalid 'limit' query parameter (must be positive integer)" }, 400, corsOrigin);
+          }
+          limit = Math.min(500, parsed);
+        }
+        const offsetParam = url.searchParams.get("offset");
+        let offset = 0;
+        if (offsetParam !== null && offsetParam.trim() !== "") {
+          const parsed = Number(offsetParam);
+          if (!Number.isInteger(parsed) || parsed < 0) {
+            return jsonResponse({ error: "Invalid 'offset' query parameter (must be non-negative integer)" }, 400, corsOrigin);
+          }
+          offset = parsed;
+        }
+
+        const allEntries = ledger.getEntries();
+        const filtered = allEntries
+          .map((entry) => ({
+            index: entry.index,
+            entryHash: entry.entryHash,
+            prevHash: entry.prevHash,
+            audience: receiptAudiences.get(entry.receipt.payload.receiptId) ?? options.audience ?? "",
+            receipt: entry.receipt,
+          }))
+          .filter((item) => {
+            if (audienceFilter && item.audience !== audienceFilter) return false;
+            if (decisionFilter && item.receipt.payload.decision !== decisionFilter) return false;
+            if (sinceTs !== undefined && item.receipt.payload.verifiedAt < sinceTs) return false;
+            return true;
+          });
+
+        const page = filtered.slice(offset, offset + limit);
+        const hasMore = offset + page.length < filtered.length;
+        return jsonResponse(
+          {
+            count: page.length,
+            total: filtered.length,
+            limit,
+            offset,
+            hasMore,
+            ...(hasMore ? { nextOffset: offset + page.length } : {}),
+            receipts: page,
+          },
+          200,
+          corsOrigin,
+        );
+      }
+
+      // GET /v1/merchant/stats?audience=
+      if (request.method === "GET" && pathname === "/v1/merchant/stats") {
+        const audienceFilter = url.searchParams.get("audience") || undefined;
+        const allEntries = ledger.getEntries();
+
+        let allowed = 0;
+        let denied = 0;
+        const denialReasons: Record<string, number> = {};
+        const spendByCurrencyMinor = new Map<string, bigint>();
+
+        for (const entry of allEntries) {
+          const aud = receiptAudiences.get(entry.receipt.payload.receiptId) ?? options.audience ?? "";
+          if (audienceFilter && aud !== audienceFilter) continue;
+
+          const p = entry.receipt.payload;
+          if (p.decision === "ALLOW") {
+            allowed += 1;
+            if (p.amount !== undefined && p.amount > 0 && p.currency) {
+              const ccy = p.currency.trim().toUpperCase();
+              try {
+                const prev = spendByCurrencyMinor.get(ccy) ?? 0n;
+                spendByCurrencyMinor.set(ccy, prev + parseDecimalToMinorUnits(p.amount));
+              } catch {
+                // Skip malformed amounts in historical stats
+              }
+            }
+          } else {
+            denied += 1;
+            const code = p.errorCode ?? "UNKNOWN";
+            denialReasons[code] = (denialReasons[code] ?? 0) + 1;
+          }
+        }
+
+        const totalAllowedSpend: Record<string, string> = {};
+        for (const [ccy, minor] of spendByCurrencyMinor.entries()) {
+          totalAllowedSpend[ccy] = formatMinorUnitsToDecimal(minor);
+        }
+
+        return jsonResponse(
+          {
+            ...(audienceFilter ? { audience: audienceFilter } : {}),
+            total: allowed + denied,
+            allowed,
+            denied,
+            denialReasons,
+            totalAllowedSpend,
+          },
+          200,
+          corsOrigin,
+        );
+      }
+
+      // GET /v1/merchant/events (Server-Sent Events streaming live receipts and revocations)
+      if (request.method === "GET" && pathname === "/v1/merchant/events") {
+        const audienceFilter = url.searchParams.get("audience") || undefined;
+        const encoder = new TextEncoder();
+        let listener: ((event: MerchantSseEvent) => void) | undefined;
+
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const send = (eventName: string, payload: unknown): void => {
+              const chunk = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
+              controller.enqueue(encoder.encode(chunk));
+            };
+
+            send("connected", { status: "connected", ...(audienceFilter ? { audience: audienceFilter } : {}) });
+
+            listener = (event: MerchantSseEvent) => {
+              if (event.type === "receipt") {
+                if (audienceFilter && event.audience !== audienceFilter) return;
+                send("receipt", event.data);
+              } else if (event.type === "revocation") {
+                send("revocation", event.data);
+              }
+            };
+            sseSubscribers.add(listener);
+
+            request.signal?.addEventListener("abort", () => {
+              if (listener) {
+                sseSubscribers.delete(listener);
+                listener = undefined;
+              }
+              try {
+                controller.close();
+              } catch {
+                // Already closed
+              }
+            });
+          },
+          cancel() {
+            if (listener) {
+              sseSubscribers.delete(listener);
+              listener = undefined;
+            }
+          },
+        });
+
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            "content-type": "text/event-stream; charset=utf-8",
+            "cache-control": "no-cache, no-transform",
+            connection: "keep-alive",
+            "access-control-allow-origin": corsOrigin,
+          },
+        });
+      }
     }
 
     return jsonResponse({ error: "Not Found" }, 404, corsOrigin);

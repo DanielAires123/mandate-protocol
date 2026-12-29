@@ -3,6 +3,8 @@ import { signES256, verifyES256 } from "./crypto.js";
 import type {
   MandateErrorCode,
   MandatePolicy,
+  MandateUsage,
+  RecurringBudget,
   SignedAgentRequest,
   StepUpProof,
   UtcHourWindow,
@@ -502,4 +504,207 @@ export function checkVelocityLimit(
   }
 
   return { ok: true };
+}
+
+export interface RecurringBudgetPeriodWindow {
+  /** Stable calendar-aligned period identifier (e.g. "day:2026-12-29", "week:2026-12-28", "month:2026-12-01") */
+  periodKey: string;
+  /** Inclusive UTC start timestamp (Unix seconds) */
+  periodStart: number;
+  /** Exclusive UTC end timestamp (Unix seconds) */
+  periodEnd: number;
+}
+
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/;
+const DAY_OF_MONTH_PATTERN = /^(\d{1,2})$/;
+
+function formatUtcDate(unixSeconds: number): string {
+  const d = new Date(unixSeconds * 1000);
+  const y = String(d.getUTCFullYear()).padStart(4, "0");
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Parses an optional recurringBudget anchor ("1".."31" or ISO date "YYYY-MM-DD") into a day-of-month (1..31).
+ */
+export function parseRecurringBudgetAnchorDay(anchor?: string): number {
+  if (anchor === undefined || anchor.trim() === "") {
+    return 1;
+  }
+  const trimmed = anchor.trim();
+  const domMatch = DAY_OF_MONTH_PATTERN.exec(trimmed);
+  if (domMatch) {
+    const day = Number(domMatch[1]);
+    if (Number.isInteger(day) && day >= 1 && day <= 31) {
+      return day;
+    }
+    throw new Error(`Invalid recurringBudget anchor day-of-month: "${anchor}" (must be 1..31)`);
+  }
+  const isoMatch = ISO_DATE_PATTERN.exec(trimmed);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]);
+    const m = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    if (m < 1 || m > 12 || day < 1 || day > 31) {
+      throw new Error(`Invalid recurringBudget ISO date anchor: "${anchor}"`);
+    }
+    const probe = new Date(Date.UTC(y, m - 1, day));
+    if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== day) {
+      throw new Error(`Invalid recurringBudget ISO date anchor: "${anchor}"`);
+    }
+    return day;
+  }
+  throw new Error(`Invalid recurringBudget anchor: "${anchor}" (expected day-of-month 1..31 or ISO YYYY-MM-DD)`);
+}
+
+function clampedMonthStartUtc(year: number, monthIndex: number, anchorDay: number): number {
+  const norm = new Date(Date.UTC(year, monthIndex, 1));
+  const y = norm.getUTCFullYear();
+  const m = norm.getUTCMonth();
+  const lastDayOfMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const effectiveDay = Math.min(anchorDay, lastDayOfMonth);
+  return Math.floor(Date.UTC(y, m, effectiveDay) / 1000);
+}
+
+/**
+ * Validates a RecurringBudget policy definition and returns normalized fields.
+ */
+export function validateRecurringBudget(
+  budget: RecurringBudget,
+):
+  | { ok: true; limitMinorUnits: bigint; currency: string; anchorDay: number }
+  | { ok: false; reason: string } {
+  if (!budget || typeof budget !== "object") {
+    return { ok: false, reason: "Mandate policy.recurringBudget must be an object" };
+  }
+  if (typeof budget.amount !== "string" || budget.amount.trim().length === 0) {
+    return { ok: false, reason: "Mandate policy.recurringBudget.amount must be a non-empty decimal string" };
+  }
+  let limitMinorUnits: bigint;
+  try {
+    limitMinorUnits = parseDecimalToMinorUnits(budget.amount);
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : "Mandate policy.recurringBudget.amount is invalid",
+    };
+  }
+  if (typeof budget.currency !== "string" || budget.currency.trim().length === 0) {
+    return { ok: false, reason: "Mandate policy.recurringBudget.currency must be a non-empty currency code" };
+  }
+  if (budget.period !== "day" && budget.period !== "week" && budget.period !== "month") {
+    return { ok: false, reason: 'Mandate policy.recurringBudget.period must be "day", "week", or "month"' };
+  }
+  if (budget.timezone !== undefined && budget.timezone !== "UTC") {
+    return { ok: false, reason: 'Mandate policy.recurringBudget.timezone must be "UTC"' };
+  }
+  let anchorDay = 1;
+  if (budget.anchor !== undefined) {
+    try {
+      anchorDay = parseRecurringBudgetAnchorDay(budget.anchor);
+    } catch (err) {
+      return { ok: false, reason: err instanceof Error ? err.message : "Invalid recurringBudget anchor" };
+    }
+  }
+  return {
+    ok: true,
+    limitMinorUnits,
+    currency: budget.currency.trim().toUpperCase(),
+    anchorDay,
+  };
+}
+
+/**
+ * Computes the calendar-aligned UTC period window for a RecurringBudget at timestamp `now`.
+ * - "day": 00:00:00 UTC .. next day 00:00:00 UTC
+ * - "week": Monday 00:00:00 UTC .. next Monday 00:00:00 UTC
+ * - "month": anchor day (default 1st) 00:00:00 UTC .. next month's anchor day 00:00:00 UTC (clamped to month length)
+ */
+export function getRecurringBudgetPeriod(
+  budget: RecurringBudget,
+  now: number,
+): RecurringBudgetPeriodWindow {
+  const d = new Date(now * 1000);
+  const year = d.getUTCFullYear();
+  const month = d.getUTCMonth();
+  const day = d.getUTCDate();
+
+  if (budget.period === "day") {
+    const periodStart = Math.floor(Date.UTC(year, month, day) / 1000);
+    const periodEnd = Math.floor(Date.UTC(year, month, day + 1) / 1000);
+    return {
+      periodKey: `day:${formatUtcDate(periodStart)}`,
+      periodStart,
+      periodEnd,
+    };
+  }
+
+  if (budget.period === "week") {
+    const dow = d.getUTCDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+    const daysSinceMonday = (dow + 6) % 7;
+    const periodStart = Math.floor(Date.UTC(year, month, day - daysSinceMonday) / 1000);
+    const periodEnd = periodStart + 7 * 86400;
+    return {
+      periodKey: `week:${formatUtcDate(periodStart)}`,
+      periodStart,
+      periodEnd,
+    };
+  }
+
+  // period === "month"
+  const anchorDay = parseRecurringBudgetAnchorDay(budget.anchor);
+  const thisMonthStart = clampedMonthStartUtc(year, month, anchorDay);
+  if (now >= thisMonthStart) {
+    const periodStart = thisMonthStart;
+    const periodEnd = clampedMonthStartUtc(year, month + 1, anchorDay);
+    return {
+      periodKey: `month:${formatUtcDate(periodStart)}`,
+      periodStart,
+      periodEnd,
+    };
+  } else {
+    const periodStart = clampedMonthStartUtc(year, month - 1, anchorDay);
+    const periodEnd = thisMonthStart;
+    return {
+      periodKey: `month:${formatUtcDate(periodStart)}`,
+      periodStart,
+      periodEnd,
+    };
+  }
+}
+
+/**
+ * Evaluates a RecurringBudget against the current period's recorded spend before committing usage.
+ */
+export function checkRecurringBudget(
+  budget: RecurringBudget,
+  currentPeriodUsage: MandateUsage,
+  incomingAmountMinorUnits: bigint,
+  now: number,
+): PolicyFirewallResult & { periodKey?: string } {
+  const validated = validateRecurringBudget(budget);
+  if (!validated.ok) {
+    return {
+      ok: false,
+      errorCode: "INVALID_MANDATE",
+      reason: validated.reason,
+    };
+  }
+
+  const period = getRecurringBudgetPeriod(budget, now);
+  const spentMinor = parseDecimalToMinorUnits(currentPeriodUsage.spent);
+  const projectedMinor = spentMinor + incomingAmountMinorUnits;
+
+  if (projectedMinor > validated.limitMinorUnits) {
+    return {
+      ok: false,
+      errorCode: "RECURRING_BUDGET_EXCEEDED",
+      reason: `Recurring ${budget.period} budget exceeded for period ${period.periodKey} (spent ${currentPeriodUsage.spent} + ${minorUnitsToNumber(incomingAmountMinorUnits)} > limit ${budget.amount} ${validated.currency})`,
+      periodKey: period.periodKey,
+    };
+  }
+
+  return { ok: true, periodKey: period.periodKey };
 }

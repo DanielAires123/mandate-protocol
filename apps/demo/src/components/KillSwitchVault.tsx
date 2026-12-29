@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Power, Clock, KeyRound, Fingerprint, ShieldCheck, ShieldAlert } from "lucide-react";
 import type { AuditLogEntry, MandateStatus, SignedMandate } from "../types/mandate";
 import { formatEur } from "../crypto/mandateCrypto";
+import { formatRecurringResetCountdown } from "../utils/budgetFx";
 
 interface KillSwitchVaultProps {
   mandates: SignedMandate[];
@@ -109,6 +110,13 @@ export function KillSwitchVault({
                     <span>·</span>
                     <span>agent: {m.payload.agent_key_thumbprint}</span>
                   </div>
+
+                  {m.payload.recurring_budget && (
+                    <div className="recurring-mini-badge mono">
+                      ↻ {formatRecurringResetCountdown(m.payload.recurring_budget.next_reset_at, nowMs)} ·{" "}
+                      {m.payload.recurring_budget.reset_label}
+                    </div>
+                  )}
 
                   <div className="scope-pills">
                     {m.payload.scopes.map((sc) => (

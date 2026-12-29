@@ -14,12 +14,21 @@ import { AttackLabTab } from "./components/AttackLabTab";
 import { ForensicLedgerTab } from "./components/ForensicLedgerTab";
 import { McpGuardTab } from "./components/McpGuardTab";
 import { ArchitectureTab } from "./components/ArchitectureTab";
+import { MerchantDashboardTab } from "./components/MerchantDashboardTab";
+import { PasskeyStatusPanel } from "./components/PasskeyStatusPanel";
+import {
+  loadStoredPasskey,
+  type StoredPasskeyCredential,
+  type VerifiedWebAuthnProof,
+  type WebAuthnAssertionEnvelope,
+} from "./crypto/webauthnPasskey";
 import { WireInspectorDrawer } from "./components/WireInspectorDrawer";
 import {
   buildSignedAgentAction,
   formatEur,
   generateEcdsaKeyPair,
   issueSignedMandate,
+  signRevocationWebhook,
   verifyAgentAction,
   verifyCanonicalPayload,
   type PasskeyRegistration,
@@ -43,6 +52,8 @@ import type {
   LiveWirePacket,
   MandateScope,
   PublicMandateSnapshot,
+  RecurringPeriod,
+  RevocationWebhookEvent,
   SignedExecutionReceipt,
   SignedMandate,
 } from "./types/mandate";
@@ -70,6 +81,10 @@ export function App() {
   });
   const [latestWirePacket, setLatestWirePacket] = useState<LiveWirePacket | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [devicePasskey, setDevicePasskey] = useState<StoredPasskeyCredential | null>(() =>
+    loadStoredPasskey()
+  );
+  const [revocationWebhooks, setRevocationWebhooks] = useState<RevocationWebhookEvent[]>([]);
 
   // Shared URL-hash Mandate Snapshot verification banner
   const [sharedSnapshot, setSharedSnapshot] = useState<{
@@ -147,8 +162,11 @@ export function App() {
     targetAudience?: string;
     maxCalls?: number;
     ttlMinutes: number;
+    recurringPeriod?: RecurringPeriod | null;
     authMethod: AuthMethod;
     passkey: PasskeyRegistration | null;
+    passkeyCredential?: StoredPasskeyCredential | null;
+    webauthnEnvelope?: WebAuthnAssertionEnvelope | null;
   }) => {
     if (!humanKey) return;
     const signed = await issueSignedMandate({
@@ -191,6 +209,7 @@ export function App() {
       mandate,
       actionScope: scenario.actionScope,
       amountCents: scenario.amountCents,
+      currency: scenario.currency ?? "EUR",
       target: scenario.target,
       description: scenario.description,
       replayNonce: replayAttack && lastAllowedNonce ? lastAllowedNonce : undefined,
@@ -261,14 +280,17 @@ export function App() {
     recordReceiptToLedger(result.receipt, "sandbox", wire);
   };
 
-  const handleApproveStepUp = async () => {
+  const handleApproveStepUp = async (options?: {
+    approvalMode: "webauthn-passkey" | "simulated-local";
+    webauthnProof?: VerifiedWebAuthnProof;
+  }) => {
     if (!pendingStepUp || !humanKey || !verifierKey) return;
     const { mandate, scenario, request, challenge } = pendingStepUp;
     // Fetch latest mandate runtime state (e.g. if revoked in the meantime)
     const latestMandate =
       mandates.find((m) => m.payload.mandate_id === mandate.payload.mandate_id) ?? mandate;
 
-    const approval = await signStepUpChallenge(challenge, humanKey);
+    const approval = await signStepUpChallenge(challenge, humanKey, options);
     const result = await verifyAgentAction(latestMandate, request, {
       verifierKey,
       revokedMandateIds: revokedIdsRef.current,
@@ -366,6 +388,7 @@ export function App() {
   const handleRevokeMandate = (mandateId: string) => {
     revokedIdsRef.current.add(mandateId);
     const revokedAt = new Date().toISOString();
+    const targetMandate = mandates.find((m) => m.payload.mandate_id === mandateId);
     setMandates((prev) =>
       prev.map((m) =>
         m.payload.mandate_id === mandateId
@@ -373,6 +396,11 @@ export function App() {
           : m
       )
     );
+    if (targetMandate && verifierKey) {
+      void signRevocationWebhook(targetMandate, verifierKey).then((wh) => {
+        setRevocationWebhooks((prev) => [wh, ...prev]);
+      });
+    }
   };
 
   const handleInspectReceipt = (entry: AuditLogEntry) => {
@@ -493,6 +521,8 @@ export function App() {
             onRevokeMandate={handleRevokeMandate}
             onUpdateMandateSpent={handleUpdateMandateSpent}
             onRecordReceipt={recordReceiptToLedger}
+            devicePasskey={devicePasskey}
+            onDevicePasskeyChange={setDevicePasskey}
           />
         )}
 
@@ -522,7 +552,7 @@ export function App() {
             <div className="hero-strip">
               <div>
                 <div className="hero-eyebrow">
-                  Mandate Protocol v0.4.0 · Real Browser WebCrypto ECDSA P-256 &amp; WebAuthn
+                  Mandate Protocol v0.5.0 · Real Browser WebAuthn Passkeys, Recurring FX Budgets &amp; Merchant Dashboard
                 </div>
                 <h1>Cryptographic Human-to-Agent Delegation Studio</h1>
                 <p>
@@ -544,11 +574,18 @@ export function App() {
               )}
             </div>
 
+            <PasskeyStatusPanel
+              passkey={devicePasskey}
+              onPasskeyChange={setDevicePasskey}
+            />
+
             <div className="sandbox-grid">
               <MandateSigner
                 onIssueMandate={handleIssueMandate}
                 latestMandate={mandates[0] ?? null}
                 ready={Boolean(humanKey && verifierKey)}
+                devicePasskey={devicePasskey}
+                onDevicePasskeyChange={setDevicePasskey}
               />
 
               <AgentSimulator
@@ -564,6 +601,8 @@ export function App() {
                 onDenyStepUp={handleDenyStepUp}
                 lastReceipt={lastReceipt}
                 hasPreviousNonce={Boolean(lastAllowedNonce)}
+                devicePasskey={devicePasskey}
+                onDevicePasskeyChange={setDevicePasskey}
               />
             </div>
 
@@ -574,6 +613,14 @@ export function App() {
               onInspectReceipt={handleInspectReceipt}
             />
           </>
+        )}
+
+        {activeTab === "merchant" && (
+          <MerchantDashboardTab
+            ledger={ledger}
+            revocationWebhooks={revocationWebhooks}
+            verifierPublicJwk={verifierKey?.publicJwk}
+          />
         )}
 
         {activeTab === "delegation" && (

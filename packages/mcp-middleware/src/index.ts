@@ -76,10 +76,13 @@ export function httpStatusForErrorCode(code: MandateErrorCode): number {
       return 400;
     case "REPLAY_DETECTED":
       return 409;
+    case "RECURRING_BUDGET_EXCEEDED":
+      return 402;
     case "VELOCITY_LIMIT_EXCEEDED":
       return 429;
     case "REVOCATION_CHECK_FAILED":
     case "REVOCATION_UNAVAILABLE":
+    case "FX_RATE_UNAVAILABLE":
       return 503;
     case "SCOPE_DENIED":
     case "TARGET_DENIED":

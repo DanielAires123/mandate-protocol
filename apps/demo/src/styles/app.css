@@ -3369,3 +3369,623 @@ body {
     font-size: 28px;
   }
 }
+
+
+/* ==========================================================================
+   v0.5.0 Additions: Header Wallet PWA Link, Real Passkey Panel,
+   Recurring/FX Badges, and Merchant Dashboard
+   ========================================================================== */
+
+.header-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.wallet-pwa-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.wallet-pwa-link:hover {
+  border-color: var(--accent-indigo);
+  background: var(--accent-indigo-bg);
+}
+
+/* Passkey Status Panel & Technical Proof Drawer */
+.passkey-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.passkey-panel.registered {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.06), var(--bg-surface));
+}
+
+.passkey-panel.compact {
+  margin-bottom: 16px;
+}
+
+.passkey-panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.passkey-panel-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.passkey-icon-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-indigo-bg);
+  color: var(--accent-indigo-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.passkey-icon-badge.ready {
+  background: var(--status-allow-bg);
+  color: var(--status-allow-text);
+}
+
+.passkey-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.passkey-panel-meta {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.passkey-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.passkey-error-banner {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
+  color: var(--status-warn-text);
+  font-size: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.passkey-proof-drawer {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.passkey-proof-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.passkey-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px 16px;
+  font-size: 11.5px;
+}
+
+.passkey-proof-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.proof-k {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.proof-v {
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.proof-v.ok {
+  color: var(--status-allow-text);
+}
+
+/* Multi-Currency FX Banner & Recurring Badges */
+.fx-banner {
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-cyan-bg);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  color: #67e8f9;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.ai-pass-pill.recurring {
+  background: rgba(6, 182, 212, 0.16);
+  border-color: rgba(6, 182, 212, 0.4);
+  color: #67e8f9;
+}
+
+.recurring-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-cyan-bg);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  color: #67e8f9;
+  margin-bottom: 8px;
+}
+
+.btn-sheet-simulated {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-sheet-simulated:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--accent-indigo);
+}
+
+/* Merchant Dashboard */
+.merchant-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.merchant-source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  align-self: flex-start;
+}
+
+.merchant-api-bar {
+  padding: 14px 16px;
+}
+
+.merchant-api-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.merchant-api-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.merchant-api-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.merchant-api-notice {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
+  color: var(--status-warn-text);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.merchant-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.merchant-kpi-card {
+  padding: 16px;
+}
+
+.merchant-kpi-card.allow {
+  border-color: var(--status-allow-border);
+}
+
+.merchant-kpi-card.block {
+  border-color: var(--status-block-border);
+}
+
+.kpi-label {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 6px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.merchant-currency-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+.currency-chip {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--status-allow-text);
+}
+
+.merchant-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.merchant-analytics-grid .card {
+  padding: 16px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.denial-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.denial-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.denial-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.denial-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.denial-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.denial-bar-fill.block {
+  background: linear-gradient(90deg, #ef4444, #f87171);
+}
+
+.denial-bar-fill.warn {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.merchant-agents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.merchant-agent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.merchant-webhook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.merchant-webhook-item {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(239, 68, 68, 0.06);
+  border: 1px solid var(--status-block-border);
+}
+
+.merchant-webhook-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.merchant-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background: var(--accent-indigo-bg);
+  border-color: var(--accent-indigo);
+  color: var(--text-primary);
+}
+
+.merchant-feed-table-wrap {
+  overflow-x: auto;
+}
+
+.merchant-feed-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.merchant-feed-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.merchant-feed-table td {
+  padding: 10px;
+  border-bottom: 1px solid rgba(34, 39, 56, 0.6);
+}
+
+.merchant-feed-row {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.merchant-feed-row:hover {
+  background: var(--bg-hover);
+}
+
+/* Receipt Detail Drawer */
+.merchant-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.merchant-drawer {
+  width: min(560px, 100vw);
+  height: 100%;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.5);
+}
+
+.merchant-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.merchant-drawer-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.drawer-verify-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 16px;
+}
+
+.drawer-verify-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.drawer-verify-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.drawer-verify-row.ok {
+  color: var(--status-allow-text);
+}
+
+.drawer-verify-row.bad {
+  color: var(--status-block-text);
+}
+
+.drawer-hash-meta {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-section-title {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.drawer-checks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawer-check-item {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pill.allow {
+  background: var(--status-allow-bg);
+  color: var(--status-allow-text);
+  border: 1px solid var(--status-allow-border);
+}
+
+.pill.block {
+  background: var(--status-block-bg);
+  color: var(--status-block-text);
+  border: 1px solid var(--status-block-border);
+}
+
+.pill.warn {
+  background: var(--status-warn-bg);
+  color: var(--status-warn-text);
+  border: 1px solid var(--status-warn-border);
+}
+
+.pill.neutral {
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
