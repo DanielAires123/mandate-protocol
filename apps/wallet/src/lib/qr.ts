@@ -1,5 +1,5 @@
 /**
- * Pure TypeScript QR Code encoder (ISO/IEC 18004) — Byte mode, ECC Level M, Versions 1–20.
+ * Pure TypeScript QR Code encoder (ISO/IEC 18004). Byte mode, ECC Level M, Versions 1 to 20.
  * Zero external dependencies.
  */
 

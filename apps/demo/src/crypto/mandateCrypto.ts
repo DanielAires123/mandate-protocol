@@ -177,7 +177,7 @@ export interface IssueMandateInput {
   webauthnEnvelope?: WebAuthnAssertionEnvelope | null;
 }
 
-/** Creates a fresh agent ECDSA P-256 keypair, embeds its public JWK in the mandate, and signs with the human key (and optionally verified WebAuthn Passkey). */
+/** Creates a fresh agent ECDSA P-256 keypair, embeds its public JWK in the mandate, and signs with the human key , and optionally verified WebAuthn Passkey. */
 export async function issueSignedMandate(input: IssueMandateInput): Promise<SignedMandate> {
   const agentKey = await generateEcdsaKeyPair();
   const now = new Date();
@@ -331,7 +331,7 @@ export async function verifyAgentAction(
     }
   };
 
-  // Multi-currency conservative FX conversion (rounds UP in human's favour)
+  // Multi-currency conservative FX conversion , rounds UP in human's favour
   const fx = convertCurrencyConservative(
     request.payload.amount_cents,
     request.payload.currency,
@@ -349,7 +349,7 @@ export async function verifyAgentAction(
     effectiveSpentCents = 0;
   }
 
-  // 1. Human Mandate Signature (real WebCrypto ECDSA P-256 verify)
+  // 1. Human Mandate Signature , real WebCrypto ECDSA P-256 verify
   const t1 = performance.now();
   const humanSigOk = await verifyCanonicalPayload(
     mandate.payload.issuer_public_jwk,
@@ -386,7 +386,7 @@ export async function verifyAgentAction(
     });
   }
 
-  // 2. Agent Request Signature (real WebCrypto ECDSA P-256 verify against bound agent JWK)
+  // 2. Agent Request Signature , real WebCrypto ECDSA P-256 verify against bound agent JWK
   if (decision === "ALLOWED") {
     const t2 = performance.now();
     const agentSigOk = await verifyCanonicalPayload(
@@ -475,7 +475,7 @@ export async function verifyAgentAction(
         id: "REVOCATION_CHECK",
         label: "Kill-Switch Revocation List",
         status: "PASS",
-        detail: "Mandate is active (not present in revocation edge cache)",
+        detail: "Mandate is active , not present in revocation edge cache",
         duration_ms: Number(d4.toFixed(2)),
       });
     }
@@ -649,7 +649,7 @@ export async function verifyAgentAction(
         fail(
           "STEP_UP_THRESHOLD_CHECK",
           "Human Passkey Step-Up Approval",
-          `Amount ${formatMoney(effectiveAmountCents, mandate.payload.currency)} exceeds ${formatMoney(threshold, mandate.payload.currency)} step-up threshold — awaiting single-use human Passkey approval (${stepUpChallenge.challenge_id}).`,
+          `Amount ${formatMoney(effectiveAmountCents, mandate.payload.currency)} exceeds ${formatMoney(threshold, mandate.payload.currency)} step-up threshold, awaiting single-use human Passkey approval (${stepUpChallenge.challenge_id}).`,
           "STEP_UP_REQUIRED",
           d8
         );

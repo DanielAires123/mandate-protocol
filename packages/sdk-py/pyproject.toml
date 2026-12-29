@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mandate-protocol"
-version = "0.6.0"
-description = "Mandate Protocol v0.6.0 — Native Python SDK for Cryptographic Human-to-Agent Delegation (OpenAI, Anthropic, LangChain, FastMCP)"
+version = "0.7.0"
+description = "Mandate Protocol v0.7.0 — Native Python SDK for Cryptographic Human-to-Agent Delegation (OpenAI, Anthropic, LangChain, FastMCP)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

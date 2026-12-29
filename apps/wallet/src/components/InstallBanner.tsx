@@ -78,7 +78,7 @@ export function IosInstallSheet({ onClose }: { onClose: () => void }) {
         <li>
           <span className="step-num">3</span>
           <div>
-            Tap <strong>Add</strong> — Mandate Wallet opens full-screen and works offline.
+            Tap <strong>Add</strong>. Mandate Wallet opens full-screen and works offline.
           </div>
         </li>
       </ol>

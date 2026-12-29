@@ -2,14 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
-  Code2,
-  Download,
-  Fingerprint,
-  HelpCircle,
   Info,
-  KeyRound,
   ShieldCheck,
-  Smartphone,
+  Download,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -57,7 +52,7 @@ export function SettingsTab({
     triggerHaptic("light");
     const backup: PublicWalletBackup = {
       format: "mandate-wallet-backup",
-      version: "0.6.0",
+      version: "0.7.0",
       exported_at: new Date().toISOString(),
       note: "Public wallet data and receipts only. Private signing keys never leave the device.",
       identity,
@@ -74,7 +69,7 @@ export function SettingsTab({
     a.click();
     URL.revokeObjectURL(url);
     triggerHaptic("success");
-    setStatusMsg("Backup saved to your device (your secret key stays locked on this phone).");
+    setStatusMsg("Backup saved to your device while your secret key stays locked on this phone.");
   }
 
   async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -121,14 +116,14 @@ export function SettingsTab({
       {/* Help & FAQ */}
       <div className="settings-card">
         <div className="settings-row-head">
-          <HelpCircle size={18} aria-hidden="true" />
+          
           <span>Help &amp; Common Questions</span>
         </div>
         <p className="settings-desc">
           Plain-English answers about lost phones, privacy, spending limits, and how passes work.
         </p>
         <button type="button" className="btn-glass btn-full" onClick={onOpenHelp}>
-          <HelpCircle size={17} aria-hidden="true" />
+          
           <span>Open Help &amp; FAQ</span>
         </button>
       </div>
@@ -136,16 +131,16 @@ export function SettingsTab({
       {/* Your wallet lock */}
       <div className="settings-card">
         <div className="settings-row-head">
-          <KeyRound size={18} aria-hidden="true" />
+          
           <span>Your Wallet Lock</span>
         </div>
         <div className="settings-kv">
           <span>Protection</span>
           <span className="settings-badge">
-            <Fingerprint size={14} aria-hidden="true" />
+            
             {identity?.auth_mode === "passkey"
               ? "Face ID / Passkey"
-              : "Practice mode on this phone"}
+              : "Local device key (no passkey)"}
           </span>
         </div>
         <p className="settings-desc">
@@ -184,7 +179,7 @@ export function SettingsTab({
         <div className="toggle-card toggle-card-bare">
           <div className="toggle-copy">
             <span className="toggle-title">
-              <Code2 size={17} aria-hidden="true" /> Show technical details by default
+               Show technical details by default
             </span>
             <span className="toggle-sub">
               For experts: automatically open raw tokens, hashes, and rule codes across the app.
@@ -209,7 +204,7 @@ export function SettingsTab({
       {/* Install PWA */}
       <div className="settings-card">
         <div className="settings-row-head">
-          <Smartphone size={18} aria-hidden="true" />
+          
           <span>Add to Home Screen</span>
         </div>
         <p className="settings-desc">
@@ -219,7 +214,7 @@ export function SettingsTab({
         </p>
         {!isStandalone && (
           <button type="button" className="btn-glass btn-full" onClick={onTriggerInstall}>
-            <Smartphone size={17} aria-hidden="true" />
+            
             <span>{canInstall ? "Install Mandate Wallet" : "How to Add to Home Screen"}</span>
           </button>
         )}
@@ -310,7 +305,7 @@ export function SettingsTab({
         </div>
         <div className="settings-kv">
           <span>Version</span>
-          <span className="mono">v0.6.0</span>
+          <span className="mono">v0.7.0</span>
         </div>
         <div className="settings-kv">
           <span>Saved on this phone</span>

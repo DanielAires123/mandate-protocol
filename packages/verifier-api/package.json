@@ -1,7 +1,7 @@
 {
   "name": "@mandate-protocol/verifier-api",
-  "version": "0.6.0",
-  "description": "Mandate Protocol v0.6.0 Verification, Instant Revocation, WebAuthn RP, and Merchant API (Node HTTP & Cloudflare Workers)",
+  "version": "0.7.0",
+  "description": "Mandate Protocol v0.7.0 Verification, Instant Revocation, WebAuthn RP, and Merchant API (Node HTTP & Cloudflare Workers)",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -44,7 +44,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@mandate-protocol/sdk": "0.6.0"
+    "@mandate-protocol/sdk": "0.7.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

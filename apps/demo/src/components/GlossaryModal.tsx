@@ -53,7 +53,7 @@ export function GlossaryModal() {
             <div>
               <h2 id="glossary-modal-title">Plain-English Glossary</h2>
               <p className="ux-modal-sub">
-                Every security term explained without jargon — plus the technical name if you want it.
+                Every security term explained without jargon, plus the technical name if you want it.
               </p>
             </div>
           </div>

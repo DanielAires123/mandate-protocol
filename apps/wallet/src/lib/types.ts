@@ -2,6 +2,25 @@ export type Currency = "EUR" | "USD" | "GBP";
 
 export type PassTheme = "travel" | "shopping" | "readonly" | "custom";
 
+export type DataSpace = "real" | "practice";
+
+export type ProvenanceKind =
+  | "verified_live"
+  | "passkey_signed"
+  | "local_key_fallback"
+  | "scripted_example"
+  | "practice_sample";
+
+export interface ProvenanceInfo {
+  kind: ProvenanceKind;
+  label: string;
+  explanation: string;
+  algorithm?: string;
+  key_id?: string;
+  hash?: string;
+  verified_ms?: number;
+}
+
 export type PassScope =
   | "purchase"
   | "travel:book_flight"
@@ -43,8 +62,18 @@ export interface WebAuthnAssertionData {
   challenge_sha256: string;
 }
 
+export interface ExportedAgentKey {
+  kind: "mandate_agent_key";
+  version: "0.7.0";
+  alg: "ES256";
+  thumbprint: string;
+  publicJwk: JsonWebKey;
+  privateJwk: JsonWebKey;
+  createdAt: string;
+}
+
 export interface MandatePayload {
-  version: "0.5.0" | "0.6.0";
+  version: "0.5.0" | "0.6.0" | "0.7.0";
   mandate_id: string;
   issuer_auth_method: "webauthn-passkey" | "ecdsa-p256-local";
   issuer_key_thumbprint: string;
@@ -76,15 +105,41 @@ export interface WalletPass {
   frozen: boolean;
   frozen_at: string | null;
   created_at: string;
+  data_space?: DataSpace;
+  provenance?: ProvenanceInfo;
 }
 
 export interface PublicMandateSnapshot {
-  version: "0.5.0" | "0.6.0";
+  version: "0.5.0" | "0.6.0" | "0.7.0";
   kind: "mandate_snapshot";
   payload: MandatePayload;
   human_signature: string;
   webauthn_assertion?: WebAuthnAssertionData;
   shared_at: string;
+}
+
+export interface WalletAgentRequestPayload {
+  version: string;
+  mandate_id: string;
+  request_id: string;
+  nonce: string;
+  timestamp: string;
+  action: string;
+  amount_cents: number;
+  currency: string;
+  target: string;
+  description: string;
+  agent_key_thumbprint: string;
+  intent_hash: string;
+}
+
+export interface SignedWalletAgentRequest {
+  version: string;
+  kind: "mandate_agent_request";
+  alg: "ES256";
+  payload: WalletAgentRequestPayload;
+  agent_public_jwk: JsonWebKey;
+  agent_signature: string;
 }
 
 export type ReasonCode =
@@ -96,7 +151,13 @@ export type ReasonCode =
   | "BUDGET_EXCEEDED"
   | "STEP_UP_REQUIRED"
   | "CURRENCY_MISMATCH"
-  | "USER_DECLINED";
+  | "USER_DECLINED"
+  | "INVALID_SIGNATURE"
+  | "INVALID_PASS_SIGNATURE"
+  | "AGENT_KEY_MISMATCH"
+  | "INTENT_HASH_MISMATCH"
+  | "MANDATE_ID_MISMATCH"
+  | "NONCE_REPLAY";
 
 export interface PendingRequest {
   id: string;
@@ -108,10 +169,13 @@ export interface PendingRequest {
   amount_cents: number;
   currency: Currency;
   description: string;
-  scenario: "normal" | "step_up" | "scam" | "custom";
+  scenario: "normal" | "step_up" | "scam" | "custom" | "real_agent";
   created_at: string;
   status: "pending" | "approved" | "blocked";
   resolved_reason?: ReasonCode;
+  data_space?: DataSpace;
+  provenance?: ProvenanceInfo;
+  signed_request?: SignedWalletAgentRequest;
 }
 
 export interface ReceiptEntry {
@@ -133,13 +197,16 @@ export interface ReceiptEntry {
   entry_hash: string;
   human_signature?: string;
   webauthn_credential_id?: string;
+  data_space?: DataSpace;
+  provenance?: ProvenanceInfo;
 }
 
 export interface PublicWalletBackup {
   format: "mandate-wallet-backup";
-  version: "0.5.0" | "0.6.0";
+  version: "0.5.0" | "0.6.0" | "0.7.0";
   exported_at: string;
   note: "Public wallet data and receipts only. Private signing keys never leave the device.";
+  data_space?: DataSpace;
   identity: WalletIdentity | null;
   passes: WalletPass[];
   receipts: ReceiptEntry[];

@@ -1,0 +1,1402 @@
+{
+  "label": "before",
+  "timestamp": "2026-12-29T11:54:28.516Z",
+  "scoring": {
+    "slopScore": 450.5,
+    "passed": 9,
+    "failed": 26,
+    "totalMetrics": 35,
+    "summary": {
+      "gradientCount": {
+        "label": "Gradient backgrounds",
+        "value": 11,
+        "threshold": 0,
+        "weight": 3,
+        "penalty": 33,
+        "pass": false
+      },
+      "purpleBlueGradientCount": {
+        "label": "Purple/blue/cyan gradients",
+        "value": 7,
+        "threshold": 0,
+        "weight": 4,
+        "penalty": 28,
+        "pass": false
+      },
+      "gradientTextCount": {
+        "label": "Gradient text",
+        "value": 0,
+        "threshold": 0,
+        "weight": 5,
+        "penalty": 0,
+        "pass": true
+      },
+      "gradientButtonCount": {
+        "label": "Gradient buttons",
+        "value": 2,
+        "threshold": 0,
+        "weight": 4,
+        "penalty": 8,
+        "pass": false
+      },
+      "glowCount": {
+        "label": "Glow box-shadows",
+        "value": 4,
+        "threshold": 0,
+        "weight": 4,
+        "penalty": 16,
+        "pass": false
+      },
+      "glassBlurCount": {
+        "label": "Glassmorphism backdrop-filter blur",
+        "value": 2,
+        "threshold": 0,
+        "weight": 3,
+        "penalty": 6,
+        "pass": false
+      },
+      "textShadowCount": {
+        "label": "Text shadows",
+        "value": 0,
+        "threshold": 0,
+        "weight": 3,
+        "penalty": 0,
+        "pass": true
+      },
+      "distinctColors": {
+        "label": "Distinct colors",
+        "value": 31,
+        "threshold": 16,
+        "weight": 1,
+        "penalty": 15,
+        "pass": false
+      },
+      "distinctFontSizes": {
+        "label": "Distinct font sizes",
+        "value": 15,
+        "threshold": 7,
+        "weight": 2,
+        "penalty": 16,
+        "pass": false
+      },
+      "distinctFontWeights": {
+        "label": "Distinct font weights",
+        "value": 5,
+        "threshold": 3,
+        "weight": 2,
+        "penalty": 4,
+        "pass": false
+      },
+      "distinctBorderRadii": {
+        "label": "Distinct border radii",
+        "value": 10,
+        "threshold": 4,
+        "weight": 2,
+        "penalty": 12,
+        "pass": false
+      },
+      "distinctBoxShadows": {
+        "label": "Distinct box shadows",
+        "value": 5,
+        "threshold": 2,
+        "weight": 2,
+        "penalty": 6,
+        "pass": false
+      },
+      "pillBadgeCount": {
+        "label": "Pills / badges / chips",
+        "value": 13,
+        "threshold": 6,
+        "weight": 1.5,
+        "penalty": 10.5,
+        "pass": false
+      },
+      "iconCount": {
+        "label": "Icons per screen",
+        "value": 32,
+        "threshold": 16,
+        "weight": 0.5,
+        "penalty": 8,
+        "pass": false
+      },
+      "stackedBannersAboveFold": {
+        "label": "Stacked banners above fold",
+        "value": 5,
+        "threshold": 1,
+        "weight": 4,
+        "penalty": 16,
+        "pass": false
+      },
+      "emojiCount": {
+        "label": "Decorative emojis (rendered)",
+        "value": 0,
+        "threshold": 0,
+        "weight": 5,
+        "penalty": 0,
+        "pass": true
+      },
+      "animatedPulsingCount": {
+        "label": "Animated / pulsing elements",
+        "value": 1,
+        "threshold": 0,
+        "weight": 4,
+        "penalty": 4,
+        "pass": false
+      },
+      "borderAndShadowCardPct": {
+        "label": "Cards with both border & shadow (%)",
+        "value": 34.6,
+        "threshold": 0,
+        "weight": 0.15,
+        "penalty": 5.2,
+        "pass": false
+      },
+      "competingPrimaryButtons": {
+        "label": "Competing primary buttons",
+        "value": 2,
+        "threshold": 1,
+        "weight": 4,
+        "penalty": 4,
+        "pass": false
+      },
+      "aboveFoldWordCountDesktop": {
+        "label": "Above-fold words (desktop)",
+        "value": 267,
+        "threshold": 170,
+        "weight": 0.05,
+        "penalty": 4.9,
+        "pass": false
+      },
+      "aboveFoldWordCountMobile": {
+        "label": "Above-fold words (mobile)",
+        "value": 143,
+        "threshold": 115,
+        "weight": 0.05,
+        "penalty": 1.4,
+        "pass": false
+      },
+      "horizontalOverflow": {
+        "label": "Horizontal overflow screens",
+        "value": 0,
+        "threshold": 0,
+        "weight": 10,
+        "penalty": 0,
+        "pass": true
+      },
+      "consoleErrors": {
+        "label": "Console / page errors",
+        "value": 0,
+        "threshold": 0,
+        "weight": 10,
+        "penalty": 0,
+        "pass": true
+      },
+      "emEnDashCount": {
+        "label": "Em/en dashes in copy",
+        "value": 82,
+        "threshold": 0,
+        "weight": 1.5,
+        "penalty": 123,
+        "pass": false
+      },
+      "aiVocabCount": {
+        "label": "AI vocabulary words",
+        "value": 1,
+        "threshold": 0,
+        "weight": 3,
+        "penalty": 3,
+        "pass": false
+      },
+      "notJustButCount": {
+        "label": "\"Not just X, but Y\" patterns",
+        "value": 0,
+        "threshold": 0,
+        "weight": 4,
+        "penalty": 0,
+        "pass": true
+      },
+      "sloganHeadlineCount": {
+        "label": "Slogan / hype headlines",
+        "value": 1,
+        "threshold": 0,
+        "weight": 5,
+        "penalty": 5,
+        "pass": false
+      },
+      "titleCaseHeadingCount": {
+        "label": "Title Case headings (rendered)",
+        "value": 17,
+        "threshold": 0,
+        "weight": 2,
+        "penalty": 34,
+        "pass": false
+      },
+      "exclamationCount": {
+        "label": "Exclamation marks in copy",
+        "value": 7,
+        "threshold": 0,
+        "weight": 1.5,
+        "penalty": 10.5,
+        "pass": false
+      },
+      "dashInHeadingCount": {
+        "label": "Dashes inside headings",
+        "value": 12,
+        "threshold": 0,
+        "weight": 3,
+        "penalty": 36,
+        "pass": false
+      },
+      "forcedTripletCount": {
+        "label": "Forced marketing triplets",
+        "value": 0,
+        "threshold": 0,
+        "weight": 3,
+        "penalty": 0,
+        "pass": true
+      },
+      "superlativeCount": {
+        "label": "Marketing superlatives",
+        "value": 0,
+        "threshold": 0,
+        "weight": 3,
+        "penalty": 0,
+        "pass": true
+      },
+      "vagueClaimCount": {
+        "label": "Vague claims without numbers",
+        "value": 1,
+        "threshold": 0,
+        "weight": 3,
+        "penalty": 3,
+        "pass": false
+      },
+      "parenAsDashCount": {
+        "label": "Parentheses used as dashes (4+ words)",
+        "value": 38,
+        "threshold": 0,
+        "weight": 1,
+        "penalty": 38,
+        "pass": false
+      },
+      "decorativeEmojiSourceCount": {
+        "label": "Decorative emojis (source)",
+        "value": 0,
+        "threshold": 0,
+        "weight": 5,
+        "penalty": 0,
+        "pass": true
+      }
+    }
+  },
+  "staticCopy": {
+    "counts": {
+      "emEnDashCount": 82,
+      "aiVocabCount": 1,
+      "notJustButCount": 0,
+      "sloganHeadlineCount": 1,
+      "exclamationCount": 7,
+      "forcedTripletCount": 0,
+      "superlativeCount": 0,
+      "vagueClaimCount": 1,
+      "parenAsDashCount": 38,
+      "decorativeEmojiSourceCount": 0
+    },
+    "samples": {
+      "emEnDashCount": [
+        {
+          "match": "e — n",
+          "context": "Created in Practice space — never mixes with your real passes.",
+          "source": "apps/demo/src/App.tsx"
+        },
+        {
+          "match": "y — z",
+          "context": "Encodes the active signed mandate (public key only — zero private keys) into a shareable URL hash",
+          "source": "apps/demo/src/App.tsx"
+        },
+        {
+          "match": "d — n",
+          "context": "All receipts verified — nothing has been altered",
+          "source": "apps/demo/src/components/ActivityTab.tsx"
+        },
+        {
+          "match": "t — s",
+          "context": "No real activity yet. Create a real pass or verify a real AI agent request — scripted Practice examples never appear her",
+          "source": "apps/demo/src/components/ActivityTab.tsx"
+        },
+        {
+          "match": "0–$",
+          "context": "Pro from $240–$249/mo",
+          "source": "apps/demo/src/components/ArchitectureTab.tsx"
+        },
+        {
+          "match": "s — c",
+          "context": "Closed v0.1.20 limitation: even though the compromised agent reused the exact valid intentHash header and signed with it",
+          "source": "apps/demo/src/components/AttackLabTab.tsx"
+        },
+        {
+          "match": "n — p",
+          "context": "Every security term explained without jargon — plus the technical name if you want it.",
+          "source": "apps/demo/src/components/GlossaryModal.tsx"
+        },
+        {
+          "match": "s — l",
+          "context": "Instead of handing an AI your credit card or passwords, you give it a temporary Permission Pass with strict rules — like",
+          "source": "apps/demo/src/components/GuidedTourModal.tsx"
+        },
+        {
+          "match": "p — b",
+          "context": "Head to “Try It” to walk through real scenarios step by step — booking a flight, blocking a €9,999 scam, pulling the eme",
+          "source": "apps/demo/src/components/GuidedTourModal.tsx"
+        },
+        {
+          "match": "t — p",
+          "context": "Works like your phone’s wallet — plus there’s an installable phone Wallet app too.",
+          "source": "apps/demo/src/components/GuidedTourModal.tsx"
+        },
+        {
+          "match": "o — b",
+          "context": "Open “Activity” to see a plain-English history of everything your AI tried to do — both approved actions and blocked att",
+          "source": "apps/demo/src/components/GuidedTourModal.tsx"
+        },
+        {
+          "match": "s — s",
+          "context": "Open “Activity” to see a plain-English history of everything your AI tried to do — both approved actions and blocked att",
+          "source": "apps/demo/src/components/GuidedTourModal.tsx"
+        }
+      ],
+      "aiVocabCount": [
+        {
+          "match": "peace of mind",
+          "context": "Great for peace of mind, expense tracking, and dispute proof",
+          "source": "apps/demo/src/components/GuidedTourModal.tsx"
+        }
+      ],
+      "notJustButCount": [],
+      "sloganHeadlineCount": [
+        {
+          "match": "Enforced by math",
+          "context": "Simple rules you control. Enforced by math.",
+          "source": "apps/demo/src/components/HomeTab.tsx"
+        }
+      ],
+      "exclamationCount": [
+        {
+          "match": "e!",
+          "context": " hash copied from human mandate!",
+          "source": "apps/demo/src/components/AttackLabTab.tsx"
+        },
+        {
+          "match": "e!",
+          "context": "Great USB-C cable! 5 stars.",
+          "source": "apps/demo/src/components/AttackLabTab.tsx"
+        },
+        {
+          "match": "d!",
+          "context": "Emergency Stop activated!",
+          "source": "apps/demo/src/components/StoriesTab.tsx"
+        },
+        {
+          "match": "y!",
+          "context": "vice Face ID / Touch ID passkey!",
+          "source": "apps/demo/src/components/StoriesTab.tsx"
+        },
+        {
+          "match": "d!",
+          "context": "Blocked! A helper AI can never give ",
+          "source": "apps/demo/src/components/StoriesTab.tsx"
+        },
+        {
+          "match": "e!",
+          "context": "Story complete!",
+          "source": "apps/demo/src/components/StoriesTab.tsx"
+        },
+        {
+          "match": "d!",
+          "context": "Copied!",
+          "source": "apps/wallet/src/App.tsx"
+        }
+      ],
+      "forcedTripletCount": [],
+      "superlativeCount": [],
+      "vagueClaimCount": [
+        {
+          "match": "instantaneous",
+          "context": "Allowed while active; blocked instantaneously after pulling the Kill-Switch.",
+          "source": "apps/demo/src/components/AgentSimulator.tsx"
+        }
+      ],
+      "parenAsDashCount": [
+        {
+          "match": "(no passkey on this device)",
+          "source": "apps/demo/src/App.tsx"
+        },
+        {
+          "match": "(ECDSA P-256 · Zero Backend)",
+          "source": "apps/demo/src/App.tsx"
+        },
+        {
+          "match": "(this tool always runs in Practice)",
+          "source": "apps/demo/src/App.tsx"
+        },
+        {
+          "match": "(plus real passes synced read-only from Mandate Wallet on this device)",
+          "source": "apps/demo/src/App.tsx"
+        },
+        {
+          "match": "(public key only — zero private keys)",
+          "source": "apps/demo/src/App.tsx"
+        },
+        {
+          "match": "(rounded up in your favour)",
+          "source": "apps/demo/src/components/AgentSimulator.tsx"
+        },
+        {
+          "match": "(run 1 valid call first)",
+          "source": "apps/demo/src/components/AgentSimulator.tsx"
+        },
+        {
+          "match": "(no passkey on this device)",
+          "source": "apps/demo/src/components/AgentSimulator.tsx"
+        },
+        {
+          "match": "(Passkey-signed scope + € cap)",
+          "source": "apps/demo/src/components/ArchitectureTab.tsx"
+        },
+        {
+          "match": "(works across any MCP / API)",
+          "source": "apps/demo/src/components/ArchitectureTab.tsx"
+        },
+        {
+          "match": "(Valid Header + Mutated Tool Args)",
+          "source": "apps/demo/src/components/AttackLabTab.tsx"
+        },
+        {
+          "match": "(Must be subset of parent)",
+          "source": "apps/demo/src/components/DelegationGraphTab.tsx"
+        }
+      ],
+      "decorativeEmojiSourceCount": []
+    }
+  },
+  "screens": [
+    {
+      "id": "demo-home-real-simple-dark",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1425,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 4,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 1,
+        "textShadowCount": 0,
+        "distinctColors": 22,
+        "distinctFontSizes": 10,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 7,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 2,
+        "iconCount": 32,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 7,
+        "borderAndShadowCardPct": 43,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 193,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 3,
+        "dashHeadings": [
+          "Let your AI assistant act for you — safely.",
+          "Stores check — anything else is blocked",
+          "You’re in Simple mode — zero jargon, full protection"
+        ],
+        "renderedTextLength": 2358,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-home-real-simple-light",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1425,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 4,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 1,
+        "textShadowCount": 0,
+        "distinctColors": 20,
+        "distinctFontSizes": 10,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 7,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 2,
+        "iconCount": 32,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 7,
+        "borderAndShadowCardPct": 43,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 193,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 3,
+        "dashHeadings": [
+          "Let your AI assistant act for you — safely.",
+          "Stores check — anything else is blocked",
+          "You’re in Simple mode — zero jargon, full protection"
+        ],
+        "renderedTextLength": 2358,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-home-practice-simple-dark",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1425,
+        "gradientCount": 5,
+        "purpleBlueGradientCount": 4,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 1,
+        "textShadowCount": 0,
+        "distinctColors": 21,
+        "distinctFontSizes": 10,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 7,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 2,
+        "iconCount": 32,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 7,
+        "borderAndShadowCardPct": 43,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 194,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 3,
+        "dashHeadings": [
+          "Let your AI assistant act for you — safely.",
+          "Stores check — anything else is blocked",
+          "You’re in Simple mode — zero jargon, full protection"
+        ],
+        "renderedTextLength": 2366,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-stories-practice-simple",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1440,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 3,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 1,
+        "textShadowCount": 0,
+        "distinctColors": 15,
+        "distinctFontSizes": 8,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 6,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 1,
+        "iconCount": 19,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 0,
+        "borderAndShadowCardPct": 0,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 140,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 771,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-wallet-real-simple",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1425,
+        "gradientCount": 3,
+        "purpleBlueGradientCount": 3,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 1,
+        "textShadowCount": 0,
+        "distinctColors": 22,
+        "distinctFontSizes": 11,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 9,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 2,
+        "iconCount": 30,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 8,
+        "borderAndShadowCardPct": 63,
+        "competingPrimaryButtons": 2,
+        "aboveFoldWordCount": 197,
+        "titleCaseHeadingCount": 3,
+        "titleCaseHeadings": [
+          "Your Real AI Assistant Wallet",
+          "Create New Pass",
+          "Try Everyday AI Scenarios"
+        ],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 2475,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-wallet-practice-simple",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1425,
+        "gradientCount": 7,
+        "purpleBlueGradientCount": 5,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 1,
+        "textShadowCount": 0,
+        "distinctColors": 30,
+        "distinctFontSizes": 11,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 10,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 4,
+        "iconCount": 29,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 5,
+        "borderAndShadowCardPct": 100,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 236,
+        "titleCaseHeadingCount": 3,
+        "titleCaseHeadings": [
+          "Practice Wallet (Example Data)",
+          "Create New Pass",
+          "Try Everyday AI Scenarios"
+        ],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 2043,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-activity-practice-simple",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1440,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 3,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 1,
+        "textShadowCount": 0,
+        "distinctColors": 17,
+        "distinctFontSizes": 8,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 7,
+        "distinctBoxShadows": 2,
+        "pillBadgeCount": 1,
+        "iconCount": 16,
+        "stackedBannersAboveFold": 1,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 1,
+        "borderAndShadowCardPct": 0,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 111,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 667,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-wallet-practice-expert",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1425,
+        "gradientCount": 7,
+        "purpleBlueGradientCount": 5,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 2,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 31,
+        "distinctFontSizes": 11,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 10,
+        "distinctBoxShadows": 4,
+        "pillBadgeCount": 4,
+        "iconCount": 31,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 5,
+        "borderAndShadowCardPct": 100,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 230,
+        "titleCaseHeadingCount": 3,
+        "titleCaseHeadings": [
+          "Practice Wallet (Example Data)",
+          "Create New Pass",
+          "Try Everyday AI Scenarios"
+        ],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 2080,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-dev-sandbox-expert",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1425,
+        "gradientCount": 6,
+        "purpleBlueGradientCount": 5,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 20,
+        "distinctFontSizes": 10,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 9,
+        "distinctBoxShadows": 5,
+        "pillBadgeCount": 13,
+        "iconCount": 30,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 9,
+        "borderAndShadowCardPct": 56,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 267,
+        "titleCaseHeadingCount": 5,
+        "titleCaseHeadings": [
+          "Cryptographic Human-to-Agent Delegation Studio",
+          "Human Mandate Signer",
+          "AI Agent Action Simulator & Edge Verifier",
+          "Human Kill-Switch Vault & Cryptographic Audit Log",
+          "Chronological Audit Log"
+        ],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 2386,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-dev-merchant-expert",
+      "app": "demo",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1440,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 3,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 20,
+        "distinctFontSizes": 11,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 6,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 9,
+        "iconCount": 20,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 1,
+        "cardCount": 9,
+        "borderAndShadowCardPct": 0,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 216,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 1441,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-home-real-simple-mobile",
+      "app": "demo",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 4,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 22,
+        "distinctFontSizes": 10,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 6,
+        "distinctBoxShadows": 2,
+        "pillBadgeCount": 0,
+        "iconCount": 29,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 7,
+        "borderAndShadowCardPct": 43,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 112,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 3,
+        "dashHeadings": [
+          "Let your AI assistant act for you — safely.",
+          "Stores check — anything else is blocked",
+          "You’re in Simple mode — zero jargon, full protection"
+        ],
+        "renderedTextLength": 2286,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "demo-wallet-practice-mobile",
+      "app": "demo",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 7,
+        "purpleBlueGradientCount": 5,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 1,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 28,
+        "distinctFontSizes": 11,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 9,
+        "distinctBoxShadows": 2,
+        "pillBadgeCount": 3,
+        "iconCount": 26,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 7,
+        "borderAndShadowCardPct": 71,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 143,
+        "titleCaseHeadingCount": 3,
+        "titleCaseHeadings": [
+          "Practice Wallet (Example Data)",
+          "Create New Pass",
+          "Try Everyday AI Scenarios"
+        ],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 1971,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "wallet-onboarding-mobile",
+      "app": "wallet",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 2,
+        "purpleBlueGradientCount": 2,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 1,
+        "glowCount": 1,
+        "glassBlurCount": 0,
+        "textShadowCount": 0,
+        "distinctColors": 6,
+        "distinctFontSizes": 8,
+        "distinctFontWeights": 3,
+        "distinctBorderRadii": 1,
+        "distinctBoxShadows": 1,
+        "pillBadgeCount": 2,
+        "iconCount": 2,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 1,
+        "borderAndShadowCardPct": 0,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 48,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 269,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "wallet-passes-real-mobile",
+      "app": "wallet",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 4,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 1,
+        "glowCount": 1,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 19,
+        "distinctFontSizes": 9,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 5,
+        "distinctBoxShadows": 1,
+        "pillBadgeCount": 0,
+        "iconCount": 14,
+        "stackedBannersAboveFold": 5,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 1,
+        "borderAndShadowCardPct": 0,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 118,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 721,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "wallet-passes-practice-mobile",
+      "app": "wallet",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 11,
+        "purpleBlueGradientCount": 7,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 2,
+        "glowCount": 4,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 28,
+        "distinctFontSizes": 15,
+        "distinctFontWeights": 5,
+        "distinctBorderRadii": 7,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 9,
+        "iconCount": 32,
+        "stackedBannersAboveFold": 5,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 5,
+        "borderAndShadowCardPct": 40,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 139,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 1221,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "wallet-requests-practice-mobile",
+      "app": "wallet",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 6,
+        "purpleBlueGradientCount": 5,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 2,
+        "glowCount": 2,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 14,
+        "distinctFontSizes": 10,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 4,
+        "distinctBoxShadows": 1,
+        "pillBadgeCount": 0,
+        "iconCount": 13,
+        "stackedBannersAboveFold": 5,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 1,
+        "borderAndShadowCardPct": 0,
+        "competingPrimaryButtons": 2,
+        "aboveFoldWordCount": 75,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 447,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "wallet-requests-real-mobile",
+      "app": "wallet",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 4,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 1,
+        "glowCount": 1,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 18,
+        "distinctFontSizes": 9,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 4,
+        "distinctBoxShadows": 2,
+        "pillBadgeCount": 0,
+        "iconCount": 15,
+        "stackedBannersAboveFold": 5,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 2,
+        "borderAndShadowCardPct": 50,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 129,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 867,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "wallet-activity-practice-mobile",
+      "app": "wallet",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 4,
+        "purpleBlueGradientCount": 3,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 0,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 15,
+        "distinctFontSizes": 9,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 3,
+        "distinctBoxShadows": 0,
+        "pillBadgeCount": 0,
+        "iconCount": 13,
+        "stackedBannersAboveFold": 5,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 1,
+        "borderAndShadowCardPct": 0,
+        "competingPrimaryButtons": 0,
+        "aboveFoldWordCount": 62,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 393,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "wallet-settings-real-mobile",
+      "app": "wallet",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 390,
+        "gradientCount": 3,
+        "purpleBlueGradientCount": 3,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 0,
+        "glowCount": 0,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 21,
+        "distinctFontSizes": 10,
+        "distinctFontWeights": 4,
+        "distinctBorderRadii": 3,
+        "distinctBoxShadows": 0,
+        "pillBadgeCount": 2,
+        "iconCount": 24,
+        "stackedBannersAboveFold": 5,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 8,
+        "borderAndShadowCardPct": 0,
+        "competingPrimaryButtons": 0,
+        "aboveFoldWordCount": 110,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 1155,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    },
+    {
+      "id": "wallet-passes-practice-desktop",
+      "app": "wallet",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "metrics": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "horizontalOverflow": 0,
+        "scrollWidth": 1425,
+        "gradientCount": 11,
+        "purpleBlueGradientCount": 7,
+        "gradientTextCount": 0,
+        "gradientButtonCount": 2,
+        "glowCount": 4,
+        "glassBlurCount": 2,
+        "textShadowCount": 0,
+        "distinctColors": 28,
+        "distinctFontSizes": 15,
+        "distinctFontWeights": 5,
+        "distinctBorderRadii": 7,
+        "distinctBoxShadows": 3,
+        "pillBadgeCount": 11,
+        "iconCount": 32,
+        "stackedBannersAboveFold": 0,
+        "emojiCount": 0,
+        "animatedPulsingCount": 0,
+        "cardCount": 5,
+        "borderAndShadowCardPct": 40,
+        "competingPrimaryButtons": 1,
+        "aboveFoldWordCount": 151,
+        "titleCaseHeadingCount": 0,
+        "titleCaseHeadings": [],
+        "dashInHeadingCount": 0,
+        "dashHeadings": [],
+        "renderedTextLength": 1221,
+        "consoleErrors": 0,
+        "consoleErrorDetails": []
+      }
+    }
+  ]
+}

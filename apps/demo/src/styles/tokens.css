@@ -1,48 +1,93 @@
+/* Mandate Design System — Seal & Paper Tokens (v0.7.0)
+ * Warm archival neutrals, single deep treasury ink-green accent,
+ * Fraunces display face + system UI body, 6-step type scale,
+ * 3 font weights (400/500/600), 3 radii (6/10/14px).
+ */
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../assets/fonts/fraunces-600.woff2") format("woff2");
+}
+
 :root {
-  /* Surfaces — Dark (default) */
-  --bg-canvas: #090b11;
-  --bg-surface: #111420;
-  --bg-elevated: #181c2c;
-  --bg-hover: #21273b;
-  --bg-header: rgba(9, 11, 17, 0.9);
+  /* Surfaces — Warm Charcoal Dark (default) */
+  --bg-canvas: #131210;
+  --bg-surface: #1c1a17;
+  --bg-elevated: #25221e;
+  --bg-hover: #25221e;
+  --bg-header: #131210;
 
   /* Borders */
-  --border-subtle: #252b40;
-  --border-strong: #3a4362;
+  --border-subtle: #322e28;
+  --border-strong: #322e28;
 
-  /* Text (WCAG AA on dark surfaces) */
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  /* Text (WCAG AA/AAA on warm charcoal) */
+  --text-primary: #f5f1ea;
+  --text-secondary: #b0a89c;
+  --text-muted: #8c8479;
 
-  /* Brand & Accents */
-  --accent-indigo: #6366f1;
-  --accent-indigo-hover: #818cf8;
-  --accent-indigo-bg: rgba(99, 102, 241, 0.16);
-  --accent-cyan: #22d3ee;
-  --accent-cyan-bg: rgba(6, 182, 212, 0.14);
+  /* Single Accent — Deep Ink-Green (Seal & Authority) */
+  --accent: #2d9a72;
+  --accent-hover: #2d9a72;
+  --accent-ink: #131210;
+  --accent-bg: rgba(45, 154, 114, 0.14);
+  --accent-border: rgba(45, 154, 114, 0.38);
+  --seal-inner: #131210;
 
-  /* Semantic Status */
-  --status-allow: #10b981;
-  --status-allow-text: #34d399;
-  --status-allow-bg: rgba(16, 185, 129, 0.14);
-  --status-allow-border: rgba(16, 185, 129, 0.4);
+  /* Legacy aliases mapped to the single accent */
+  --accent-indigo: var(--accent);
+  --accent-indigo-hover: var(--accent-hover);
+  --accent-indigo-bg: var(--accent-bg);
+  --accent-cyan: var(--accent);
+  --accent-cyan-bg: var(--accent-bg);
 
-  --status-warn: #f59e0b;
-  --status-warn-text: #fcd34d;
-  --status-warn-bg: rgba(245, 158, 11, 0.14);
-  --status-warn-border: rgba(245, 158, 11, 0.42);
+  /* Semantic Status (shares ink-green for allow, distinct ochre + terracotta) */
+  --status-allow: #2d9a72;
+  --status-allow-text: #2d9a72;
+  --status-allow-bg: rgba(45, 154, 114, 0.14);
+  --status-allow-border: rgba(45, 154, 114, 0.38);
 
-  --status-block: #ef4444;
-  --status-block-text: #fca5a5;
-  --status-block-bg: rgba(239, 68, 68, 0.14);
-  --status-block-border: rgba(239, 68, 68, 0.42);
+  --status-warn: #d99b43;
+  --status-warn-text: #d99b43;
+  --status-warn-bg: rgba(217, 155, 67, 0.14);
+  --status-warn-border: rgba(217, 155, 67, 0.38);
 
-  /* Typography */
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --status-block: #e05246;
+  --status-block-text: #e05246;
+  --status-block-bg: rgba(224, 82, 70, 0.14);
+  --status-block-border: rgba(224, 82, 70, 0.38);
 
-  /* Spacing & Radii */
+  /* Practice Space Bar (reuses warm stone + ochre — zero extra colors) */
+  --practice-bar-bg: #25221e;
+  --practice-bar-border: rgba(217, 155, 67, 0.45);
+  --practice-bar-text: #d99b43;
+
+  /* Printed Ticket Pass Finishes — one coherent ink family */
+  --pass-slate: #1c1a17;
+  --pass-forest: #153127;
+  --pass-navy: #1c1a17;
+  --pass-charcoal: #1c1a17;
+  --pass-practice: #25221e;
+  --pass-ink-text: #f5f1ea;
+  --pass-ink-muted: #b0a89c;
+
+  /* Typography — Fraunces display + System UI body, tabular money figures */
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* 6-step Type Scale */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 34px;
+
+  /* Spacing Scale (4/8/12/16/24/32/48) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -50,47 +95,128 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 28px rgba(0, 0, 0, 0.35);
+
+  /* 3 Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 14px;
+
+  /* Elevation — cards use borders, floating dialogs use a single soft shadow */
+  --shadow-card: none;
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.36);
+
+  /* Motion */
+  --transition-fast: 150ms ease;
 }
 
 [data-theme="light"] {
-  --bg-canvas: #f8fafc;
+  /* Surfaces — Warm Archival Paper */
+  --bg-canvas: #f8f5f0;
   --bg-surface: #ffffff;
-  --bg-elevated: #f1f5f9;
-  --bg-hover: #e2e8f0;
-  --bg-header: rgba(255, 255, 255, 0.92);
+  --bg-elevated: #efeae1;
+  --bg-hover: #e6dfd3;
+  --bg-header: #f8f5f0;
 
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --border-subtle: #ddd6ca;
+  --border-strong: #c5bcb0;
 
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
+  --text-primary: #1b1917;
+  --text-secondary: #575149;
+  --text-muted: #6e675e;
 
-  --accent-indigo: #4f46e5;
-  --accent-indigo-hover: #4338ca;
-  --accent-indigo-bg: rgba(79, 70, 229, 0.1);
-  --accent-cyan: #0891b2;
-  --accent-cyan-bg: rgba(8, 145, 178, 0.1);
+  /* Single Accent — Deep Treasury Ink-Green (7.6:1 on paper, 7.9:1 with white) */
+  --accent: #165b44;
+  --accent-hover: #165b44;
+  --accent-ink: #ffffff;
+  --accent-bg: rgba(22, 91, 68, 0.08);
+  --accent-border: rgba(22, 91, 68, 0.28);
+  --seal-inner: #ffffff;
 
-  --status-allow: #059669;
-  --status-allow-text: #047857;
-  --status-allow-bg: rgba(5, 150, 105, 0.1);
-  --status-allow-border: rgba(5, 150, 105, 0.35);
+  --accent-indigo: var(--accent);
+  --accent-indigo-hover: var(--accent-hover);
+  --accent-indigo-bg: var(--accent-bg);
+  --accent-cyan: var(--accent);
+  --accent-cyan-bg: var(--accent-bg);
 
-  --status-warn: #d97706;
-  --status-warn-text: #b45309;
-  --status-warn-bg: rgba(217, 119, 6, 0.1);
-  --status-warn-border: rgba(217, 119, 6, 0.35);
+  --status-allow: #165b44;
+  --status-allow-text: #165b44;
+  --status-allow-bg: rgba(22, 91, 68, 0.08);
+  --status-allow-border: rgba(22, 91, 68, 0.28);
 
-  --status-block: #dc2626;
-  --status-block-text: #b91c1c;
-  --status-block-bg: rgba(220, 38, 38, 0.1);
-  --status-block-border: rgba(220, 38, 38, 0.35);
+  --status-warn: #9a5b13;
+  --status-warn-text: #9a5b13;
+  --status-warn-bg: rgba(154, 91, 19, 0.09);
+  --status-warn-border: rgba(154, 91, 19, 0.28);
 
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --status-block: #b42318;
+  --status-block-text: #b42318;
+  --status-block-bg: rgba(180, 35, 24, 0.08);
+  --status-block-border: rgba(180, 35, 24, 0.28);
+
+  --practice-bar-bg: #efeae1;
+  --practice-bar-border: rgba(154, 91, 19, 0.35);
+  --practice-bar-text: #9a5b13;
+
+  --pass-slate: #1b1917;
+  --pass-forest: #16382c;
+  --pass-navy: #1b1917;
+  --pass-charcoal: #1b1917;
+  --pass-practice: #efeae1;
+  --pass-ink-text: #f8f5f0;
+  --pass-ink-muted: #c5bcb0;
+
+  --shadow-card: none;
+  --shadow-modal: 0 12px 28px rgba(27, 25, 23, 0.14);
+}
+
+/* Seal stamp one-shot animation (280ms, transform + opacity only, never infinite) */
+@keyframes mandateSealStamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.32) rotate(-8deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.95) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.mandate-seal {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.mandate-seal--intact,
+.mandate-seal--verified {
+  color: var(--accent);
+}
+
+.mandate-seal--broken {
+  color: var(--status-block-text);
+}
+
+.mandate-seal--practice {
+  color: var(--status-warn-text);
+}
+
+.mandate-seal--stamp {
+  animation: mandateSealStamp 280ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.seal-illustration {
+  display: block;
+  margin: 0 auto var(--space-3);
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mandate-seal--stamp {
+    animation: none;
+  }
 }

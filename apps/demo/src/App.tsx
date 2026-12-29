@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Share2, Check, CheckCircle2, XCircle, X, Info } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CheckCircle2, X, XCircle } from "lucide-react";
 import { Header, isDeveloperTab, type ActiveTab } from "./components/Header";
 import { HomeTab } from "./components/HomeTab";
 import { StoriesTab, type StoryId } from "./components/StoriesTab";
@@ -7,6 +7,13 @@ import { ActivityTab } from "./components/ActivityTab";
 import { GlossaryModal } from "./components/GlossaryModal";
 import { GuidedTourModal } from "./components/GuidedTourModal";
 import { useUx } from "./context/UxContext";
+import {
+  readSameOriginWalletRealData,
+  walletReceiptToHashChainEntry,
+  type StudioLiveVerifyResult,
+  type WalletPwaPass,
+  type WalletPwaReceipt,
+} from "./utils/walletIdbBridge";
 import { WalletViewTab } from "./components/WalletViewTab";
 import { MandateSigner } from "./components/MandateSigner";
 import {
@@ -43,7 +50,6 @@ import {
   appendLedgerEntry,
   buildWirePacket,
   decodeMandateSnapshot,
-  encodeMandateSnapshot,
   signStepUpChallenge,
   verifyHashChain,
   type KeyBundle,
@@ -65,7 +71,15 @@ import type {
 } from "./types/mandate";
 
 export function App() {
-  const { mode, setMode } = useUx();
+  const {
+    mode,
+    setMode,
+    dataSpace,
+    requestDataSpace,
+    pendingSpaceSwitch,
+    confirmSpaceSwitch,
+    cancelSpaceSwitch,
+  } = useUx();
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     if (typeof window === "undefined") return "home";
     const tabParam = new URLSearchParams(window.location.search).get("tab") as ActiveTab | null;
@@ -76,18 +90,21 @@ export function App() {
     return tabParam && validTabs.includes(tabParam) ? tabParam : "home";
   });
   const [activeStoryId, setActiveStoryId] = useState<StoryId>("book-flight");
+  const [sandboxStep, setSandboxStep] = useState<1 | 2 | 3>(1);
   const [humanKey, setHumanKey] = useState<KeyBundle | null>(null);
   const [verifierKey, setVerifierKey] = useState<KeyBundle | null>(null);
-  const [mandates, setMandates] = useState<SignedMandate[]>([]);
+  const [realMandates, setRealMandates] = useState<SignedMandate[]>([]);
+  const [practiceMandates, setPracticeMandates] = useState<SignedMandate[]>([]);
+  const [walletPwaPasses, setWalletPwaPasses] = useState<WalletPwaPass[]>([]);
+  const [walletPwaReceipts, setWalletPwaReceipts] = useState<WalletPwaReceipt[]>([]);
   const [selectedMandateId, setSelectedMandateId] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<SignedExecutionReceipt | null>(null);
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [lastAllowedNonce, setLastAllowedNonce] = useState<string | null>(null);
   const [pendingStepUp, setPendingStepUp] = useState<PendingStepUpState | null>(null);
-  const [showExplainer, setShowExplainer] = useState(true);
-
-  // v0.2.0 Forensic Hash-Chained Ledger & Live Wire Inspector
-  const [ledger, setLedger] = useState<HashChainLedgerEntry[]>([]);
+    // v0.2.0 Forensic Hash-Chained Ledger & Live Wire Inspector
+  const [realLedger, setRealLedger] = useState<HashChainLedgerEntry[]>([]);
+  const [practiceLedger, setPracticeLedger] = useState<HashChainLedgerEntry[]>([]);
   const [cleanLedgerBackup, setCleanLedgerBackup] = useState<HashChainLedgerEntry[] | null>(null);
   const [chainStatus, setChainStatus] = useState<ChainVerificationResult>({
     valid: true,
@@ -96,8 +113,7 @@ export function App() {
     reason: "Genesis state (0 entries)",
   });
   const [latestWirePacket, setLatestWirePacket] = useState<LiveWirePacket | null>(null);
-  const [shareCopied, setShareCopied] = useState(false);
-  const [devicePasskey, setDevicePasskey] = useState<StoredPasskeyCredential | null>(() =>
+    const [devicePasskey, setDevicePasskey] = useState<StoredPasskeyCredential | null>(() =>
     loadStoredPasskey()
   );
   const [revocationWebhooks, setRevocationWebhooks] = useState<RevocationWebhookEvent[]>([]);
@@ -112,7 +128,34 @@ export function App() {
   const seenNoncesRef = useRef<Set<string>>(new Set());
   const usedStepUpIdsRef = useRef<Set<string>>(new Set());
   const ledgerQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const ledgerRef = useRef<HashChainLedgerEntry[]>([]);
+  const realLedgerRef = useRef<HashChainLedgerEntry[]>([]);
+  const practiceLedgerRef = useRef<HashChainLedgerEntry[]>([]);
+  const PRACTICE_ONLY_TABS: ActiveTab[] = ["stories", "delegation", "attack-lab", "mcp-guard"];
+  const effectiveSpace = PRACTICE_ONLY_TABS.includes(activeTab) ? "practice" : dataSpace;
+  const mandates = effectiveSpace === "real" ? realMandates : practiceMandates;
+  const setMandates = effectiveSpace === "real" ? setRealMandates : setPracticeMandates;
+  const syncedWalletLedgerEntries = useMemo(
+    () => walletPwaReceipts.map(walletReceiptToHashChainEntry),
+    [walletPwaReceipts]
+  );
+  const ledger = useMemo(
+    () =>
+      effectiveSpace === "real"
+        ? [...syncedWalletLedgerEntries, ...realLedger]
+        : practiceLedger,
+    [effectiveSpace, syncedWalletLedgerEntries, realLedger, practiceLedger]
+  );
+  const setLedger = effectiveSpace === "real" ? setRealLedger : setPracticeLedger;
+
+  const refreshWalletSync = useCallback(async () => {
+    const synced = await readSameOriginWalletRealData();
+    setWalletPwaPasses(synced.passes);
+    setWalletPwaReceipts(synced.receipts);
+  }, []);
+
+  useEffect(() => {
+    void refreshWalletSync();
+  }, [refreshWalletSync]);
 
   useEffect(() => {
     let active = true;
@@ -159,15 +202,105 @@ export function App() {
   const recordReceiptToLedger = useCallback(
     (receipt: SignedExecutionReceipt, source: LedgerSource, wirePacket: LiveWirePacket) => {
       setLatestWirePacket(wirePacket);
+      const isPracticeSource =
+        effectiveSpace === "practice" ||
+        source === "red-team-lab" ||
+        source === "delegation-dag";
+      const targetSpace = isPracticeSource ? "practice" : "real";
       ledgerQueueRef.current = ledgerQueueRef.current.then(async () => {
-        const base = ledgerRef.current;
-        const entry = await appendLedgerEntry(base, receipt, source);
+        const refObj = targetSpace === "real" ? realLedgerRef : practiceLedgerRef;
+        const base = refObj.current;
+        const rawEntry = await appendLedgerEntry(base, receipt, source);
+        const entry: HashChainLedgerEntry = {
+          ...rawEntry,
+          dataSpace: targetSpace,
+          provenance:
+            targetSpace === "practice"
+              ? {
+                  kind: "scripted_example",
+                  label: "Example request (scripted)",
+                  explanation:
+                    "Real WebCrypto verification executed on a scripted Practice scenario. Never mixed into your real ledger.",
+                  algorithm: "ECDSA P-256 (ES256) + SHA-256",
+                  hash: rawEntry.entryHash,
+                  verified_ms: receipt.payload.total_duration_ms,
+                }
+              : {
+                  kind: "verified_live",
+                  label: "Verified live just now (real signature check)",
+                  explanation:
+                    "Verified live with WebCrypto in your browser and recorded to your real local ledger.",
+                  algorithm: "ECDSA P-256 (ES256) + SHA-256",
+                  hash: rawEntry.entryHash,
+                  verified_ms: receipt.payload.total_duration_ms,
+                },
+        };
         const next = [...base, entry];
-        ledgerRef.current = next;
-        setLedger(next);
+        refObj.current = next;
+        if (targetSpace === "real") setRealLedger(next);
+        else setPracticeLedger(next);
       });
     },
-    []
+    [effectiveSpace]
+  );
+
+  const handleVerifiedRealResult = useCallback(
+    (result: StudioLiveVerifyResult) => {
+      if (result.kind !== "agent_request") return;
+      if (result.decision === "ALLOW" && result.matched_source === "studio") {
+        setRealMandates((prev) =>
+          prev.map((m) =>
+            m.payload.mandate_id === result.mandate_id
+              ? { ...m, runtime: { ...m.runtime, spent_cents: m.runtime.spent_cents + result.amount_cents } }
+              : m
+          )
+        );
+      }
+      const fakeReceipt: SignedExecutionReceipt = {
+        payload: {
+          version: "0.5.0",
+          receipt_id: `rcpt_live_${Date.now()}`,
+          decision: result.decision === "ALLOW" ? "ALLOWED" : "BLOCKED",
+          reason_code: (result.reason_code as SignedExecutionReceipt["payload"]["reason_code"]) || "OK",
+          mandate_id: result.mandate_id,
+          request_id: `req_live_${Date.now()}`,
+          agent_name: result.agent_name,
+          action_scope: result.action,
+          amount_cents: result.amount_cents,
+          currency: (result.currency as "EUR" | "USD" | "GBP") || "EUR",
+          remaining_budget_cents: 0,
+          request_nonce: `nonce_${Date.now()}`,
+          verified_at: new Date().toISOString(),
+          total_duration_ms: result.verified_ms,
+          checks: [],
+        },
+        verifier_key_thumbprint: verifierKey?.thumbprint ?? "studio-browser-verifier",
+        verifier_signature: result.intent_hash,
+        receipt_signature_valid: true,
+      };
+      ledgerQueueRef.current = ledgerQueueRef.current.then(async () => {
+        const base = realLedgerRef.current;
+        const rawEntry = await appendLedgerEntry(base, fakeReceipt, "wallet");
+        const entry: HashChainLedgerEntry = {
+          ...rawEntry,
+          dataSpace: "real",
+          provenance: {
+            kind: "verified_live",
+            label: "Verified live just now (real signature check)",
+            explanation:
+              "Verified a real signed external agent request with WebCrypto ECDSA P-256 and recorded it to your real ledger.",
+            algorithm: "ECDSA P-256 (ES256) + SHA-256",
+            key_id: result.agent_key_thumbprint,
+            hash: result.intent_hash,
+            verified_ms: result.verified_ms,
+          },
+        };
+        const next = [...base, entry];
+        realLedgerRef.current = next;
+        setRealLedger(next);
+      });
+    },
+    [verifierKey]
   );
 
   const handleIssueMandate = async (params: {
@@ -189,7 +322,35 @@ export function App() {
       ...params,
       humanKey,
     });
-    setMandates((prev) => [signed, ...prev]);
+    const tagged: SignedMandate = {
+      ...signed,
+      dataSpace: effectiveSpace,
+      provenance:
+        effectiveSpace === "practice"
+          ? {
+              kind: "practice_sample",
+              label: "Example pass (practice data)",
+              explanation: "Created in Practice space. Never mixes with your real passes.",
+              algorithm: "ECDSA P-256 (ES256)",
+              key_id: humanKey.thumbprint,
+            }
+          : signed.webauthn_assertion
+          ? {
+              kind: "passkey_signed",
+              label: "Signed with your passkey on this device",
+              explanation: "Approved with your real device passkey and signed with WebCrypto.",
+              algorithm: "WebAuthn Passkey + ECDSA P-256 (ES256)",
+              key_id: humanKey.thumbprint,
+            }
+          : {
+              kind: "local_key_fallback",
+              label: "Simulated approval without a device passkey",
+              explanation: "Signed with a real local ECDSA P-256 browser key (no passkey registered).",
+              algorithm: "ECDSA P-256 (ES256) local key",
+              key_id: humanKey.thumbprint,
+            },
+    };
+    setMandates((prev) => [tagged, ...prev]);
     setSelectedMandateId(signed.payload.mandate_id);
     setPendingStepUp(null);
   };
@@ -313,7 +474,7 @@ export function App() {
   }) => {
     if (!pendingStepUp || !humanKey || !verifierKey) return;
     const { mandate, scenario, request, challenge } = pendingStepUp;
-    // Fetch latest mandate runtime state (e.g. if revoked in the meantime)
+    // Fetch latest mandate runtime state , e.g. if revoked in the meantime
     const latestMandate =
       mandates.find((m) => m.payload.mandate_id === mandate.payload.mandate_id) ?? mandate;
 
@@ -454,34 +615,18 @@ export function App() {
           }
         : e
     );
-    ledgerRef.current = tampered;
+    (effectiveSpace === "real" ? realLedgerRef : practiceLedgerRef).current = tampered;
     setLedger(tampered);
   };
 
   const handleRestoreChain = () => {
     if (!cleanLedgerBackup) return;
-    ledgerRef.current = cleanLedgerBackup;
+    (effectiveSpace === "real" ? realLedgerRef : practiceLedgerRef).current = cleanLedgerBackup;
     setLedger(cleanLedgerBackup);
     setCleanLedgerBackup(null);
   };
 
-  const handleShareMandateSnapshot = async () => {
-    const active =
-      mandates.find((m) => m.payload.mandate_id === selectedMandateId) ?? mandates[0];
-    if (!active) return;
-    const encoded = encodeMandateSnapshot(active);
-    window.location.hash = `mandate=${encoded}`;
-    const shareUrl = window.location.href;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-    } catch {
-      // Clipboard fallback
-    }
-    setShareCopied(true);
-    setTimeout(() => setShareCopied(false), 2200);
-  };
-
-  return (
+    return (
     <div className="app-shell">
       <Header
         activeTab={activeTab}
@@ -503,13 +648,13 @@ export function App() {
               <div>
                 <div style={{ fontWeight: 600, fontSize: 13 }}>
                   {sharedSnapshot.valid
-                    ? "Shared Mandate URL Snapshot Cryptographically Verified (ECDSA P-256 · Zero Backend)"
+                    ? "Shared Mandate URL Snapshot Cryptographically Verified using local ECDSA P-256"
                     : "Shared Mandate URL Snapshot FAILED Signature Verification"}
                 </div>
                 <div className="snapshot-poa">
                   {describeMandatePlainEnglish(sharedSnapshot.snapshot)}
                 </div>
-                <div className="mono" style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
+                <div className="mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {sharedSnapshot.snapshot.payload.mandate_id} ·{" "}
                   {sharedSnapshot.snapshot.payload.agent_name} · Cap{" "}
                   {formatEur(sharedSnapshot.snapshot.payload.max_spend_cents)} · Scopes [
@@ -522,12 +667,60 @@ export function App() {
               className="btn-ghost"
               onClick={() => {
                 setSharedSnapshot(null);
-                history.replaceState(null, "", window.location.pathname + window.location.search);
+                history.replaceState, null, "", window.location.pathname + window.location.search;
               }}
               aria-label="Dismiss shared snapshot banner"
             >
               <X size={14} />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Calm, unmistakable Practice top bar */}
+      {effectiveSpace === "practice" && (
+        <div className="practice-bar" role="status">
+          <div className="space-banner-inner">
+            <span>
+              <span className="practice-tag-label">Practice</span>
+              Example data. Nothing here is real.
+              {PRACTICE_ONLY_TABS.includes(activeTab) ? " This tool runs in Practice." : ""}
+            </span>
+            <button
+              type="button"
+              className="space-banner-switch"
+              onClick={() => {
+                if (PRACTICE_ONLY_TABS.includes(activeTab)) setActiveTab("wallet");
+                requestDataSpace("real");
+              }}
+            >
+              Switch to My data
+            </button>
+          </div>
+        </div>
+      )}
+
+      {pendingSpaceSwitch && (
+        <div className="studio-space-modal-backdrop" role="dialog" aria-modal="true" aria-label="Switch data space">
+          <div className="studio-space-modal">
+            <h3>
+              {pendingSpaceSwitch === "practice"
+                ? "Switch to Practice space?"
+                : "Switch to My data?"}
+            </h3>
+            <p>
+              {pendingSpaceSwitch === "practice"
+                ? "Practice is a completely separate sandbox with scripted AI stories, fake merchants, and sample passes. Nothing you do in Practice will ever mix with your real data."
+                : "My data shows only passes you created, real agent requests you verified, and real passes synced from Mandate Wallet on this device."}
+            </p>
+            <div className="studio-space-modal-actions">
+              <button type="button" className="btn-secondary" onClick={cancelSpaceSwitch}>
+                Stay here
+              </button>
+              <button type="button" className="btn-primary" onClick={confirmSpaceSwitch}>
+                {pendingSpaceSwitch === "practice" ? "Open Practice" : "Open My data"}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -605,72 +798,52 @@ export function App() {
             onRecordReceipt={recordReceiptToLedger}
             devicePasskey={devicePasskey}
             onDevicePasskeyChange={setDevicePasskey}
+            walletPwaPasses={walletPwaPasses}
+            onRefreshWalletSync={refreshWalletSync}
+            onVerifiedRealResult={handleVerifiedRealResult}
           />
         )}
 
         {activeTab === "sandbox" && (
           <>
-            {showExplainer && (
-              <div className="explainer-bar" role="note">
-                <div className="explainer-bar-text">
-                  <Info size={14} color="var(--accent-cyan)" style={{ flexShrink: 0 }} />
-                  <span>
-                    <strong>What is this?</strong> A digital power of attorney for AI agents — sign
-                    strict spending &amp; scope limits with WebCrypto, test live prompt-injection
-                    attacks, and audit every receipt.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="explainer-dismiss"
-                  onClick={() => setShowExplainer(false)}
-                  aria-label="Dismiss explainer"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
+            
 
             <div className="hero-strip">
               <div>
-                <div className="hero-eyebrow">
-                  Mandate Protocol v0.6.0 · Real Browser WebAuthn Passkeys, Recurring FX Budgets &amp; Merchant Dashboard
-                </div>
-                <h1>Cryptographic Human-to-Agent Delegation Studio</h1>
-                <p>
-                  Sign a scoped, budget-capped mandate with real browser WebCrypto, approve
-                  high-value actions with single-use Passkey Step-Up challenges, or share a
-                  verifiable zero-backend mandate snapshot via URL.
-                </p>
+                <h1>Developer sandbox</h1>
+                <p>Sign passes and verify calls.</p>
               </div>
-              {mandates.length > 0 && (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={handleShareMandateSnapshot}
-                  title="Encodes the active signed mandate (public key only — zero private keys) into a shareable URL hash"
-                >
-                  {shareCopied ? <Check size={14} /> : <Share2 size={14} />}
-                  {shareCopied ? "Shareable URL Copied ✓" : "Share Mandate URL"}
-                </button>
-              )}
             </div>
-
-            <PasskeyStatusPanel
+            <details className="panel" style={{ padding: "10px 16px", marginBottom: 12 }}>
+              <summary className="field-label" style={{ cursor: "pointer" }}>
+                <span>Device passkey ({devicePasskey ? "active" : "optional"})</span>
+                <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>expand</span>
+              </summary>
+              <div style={{ marginTop: 10 }}><PasskeyStatusPanel
               passkey={devicePasskey}
               onPasskeyChange={setDevicePasskey}
-            />
+            /></div>
+            </details>
 
-            <div className="sandbox-grid">
-              <MandateSigner
+            <div className="merchant-filter-tabs" role="tablist" aria-label="Sandbox steps" style={{ marginBottom: 16 }}>
+              <button type="button" role="tab" aria-selected={sandboxStep === 1} className={`filter-tab ${sandboxStep === 1 ? "active" : ""}`} onClick={() => setSandboxStep(1)}>
+                1. Sign pass
+              </button>
+              <button type="button" role="tab" aria-selected={sandboxStep === 2} className={`filter-tab ${sandboxStep === 2 ? "active" : ""}`} onClick={() => setSandboxStep(2)}>
+                2. Simulate agent
+              </button>
+              <button type="button" role="tab" aria-selected={sandboxStep === 3} className={`filter-tab ${sandboxStep === 3 ? "active" : ""}`} onClick={() => setSandboxStep(3)}>
+                3. Active passes ({mandates.length})
+              </button>
+            </div>
+            {sandboxStep === 1 && (<MandateSigner
                 onIssueMandate={handleIssueMandate}
                 latestMandate={mandates[0] ?? null}
                 ready={Boolean(humanKey && verifierKey)}
                 devicePasskey={devicePasskey}
                 onDevicePasskeyChange={setDevicePasskey}
-              />
-
-              <AgentSimulator
+              />)}
+            {sandboxStep === 2 && (<AgentSimulator
                 mandates={mandates}
                 selectedMandateId={selectedMandateId}
                 onSelectMandate={(id) => {
@@ -685,15 +858,13 @@ export function App() {
                 hasPreviousNonce={Boolean(lastAllowedNonce)}
                 devicePasskey={devicePasskey}
                 onDevicePasskeyChange={setDevicePasskey}
-              />
-            </div>
-
-            <KillSwitchVault
+              />)}
+            {sandboxStep === 3 && (<KillSwitchVault
               mandates={mandates}
               auditLog={auditLog}
               onRevokeMandate={handleRevokeMandate}
               onInspectReceipt={handleInspectReceipt}
-            />
+            />)}
           </>
         )}
 

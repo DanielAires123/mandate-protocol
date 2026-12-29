@@ -1,7 +1,7 @@
 {
   "name": "@mandate-protocol/mcp-middleware",
-  "version": "0.6.0",
-  "description": "Drop-in Mandate Protocol v0.6.0 guard for MCP tool handlers, Web Fetch API, and Express",
+  "version": "0.7.0",
+  "description": "Drop-in Mandate Protocol v0.7.0 guard for MCP tool handlers, Web Fetch API, and Express",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -40,7 +40,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@mandate-protocol/sdk": "0.6.0"
+    "@mandate-protocol/sdk": "0.7.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

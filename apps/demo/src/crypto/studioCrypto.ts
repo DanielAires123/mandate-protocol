@@ -544,7 +544,7 @@ export async function verifyPromptInjectionFirewall(input: {
     label: "Agent Request Signature (Bound Key)",
     status: agentSigOk ? "PASS" : "FAIL",
     detail: agentSigOk
-      ? `Signed by hijacked agent key ${mandate.payload.agent_key_thumbprint} (valid key, hostile payload)`
+      ? `Signed by hijacked agent key ${mandate.payload.agent_key_thumbprint} , valid key, hostile payload`
       : "Invalid agent signature",
     duration_ms: Number((performance.now() - t2).toFixed(2)),
   });
@@ -779,7 +779,7 @@ export async function verifyHashChain(
 }
 
 // ============================================================================
-// Standalone Cryptographic Verifier (Paste any Mandate or Receipt JSON)
+// Standalone Cryptographic Verifier . Paste any Mandate or Receipt JSON
 // ============================================================================
 
 export interface StandaloneVerifyResult {
@@ -927,7 +927,7 @@ export function decodeMandateSnapshot(hash: string): PublicMandateSnapshot | nul
 }
 
 // ============================================================================
-// Live Protocol Wire Packet Builder (MCP JSON-RPC + HTTP Headers)
+// Live Protocol Wire Packet Builder . MCP JSON-RPC + HTTP Headers
 // ============================================================================
 
 export function buildWirePacket(input: {
@@ -992,7 +992,7 @@ export function buildWirePacket(input: {
 }
 
 // ============================================================================
-// v0.2.0 — Single-Use Passkey Step-Up Signing & Server-Side Args IntentHash
+// v0.2.0. Single-Use Passkey Step-Up Signing & Server-Side Args IntentHash
 // ============================================================================
 
 export async function signStepUpChallenge(
@@ -1075,7 +1075,7 @@ export async function verifyServerRecomputedIntentHash(input: {
     label: "Agent Request Signature (Bound Key)",
     status: agentSigOk ? "PASS" : "FAIL",
     detail: agentSigOk
-      ? `Signed by compromised agent key ${mandate.payload.agent_key_thumbprint} — client reused valid intentHash`
+      ? `Signed by compromised agent key ${mandate.payload.agent_key_thumbprint}, client reused valid intentHash`
       : "Invalid agent signature",
     duration_ms: Number((performance.now() - t2).toFixed(2)),
   });

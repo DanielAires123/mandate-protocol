@@ -18,6 +18,7 @@ import {
 } from "../lib/describe";
 import { triggerHaptic } from "../lib/haptics";
 import type { AuthMode, PendingRequest, WalletPass } from "../lib/types";
+import { ProvenanceBadge } from "./ProvenanceBadge";
 import { GlossaryPopover } from "./GlossaryPopover";
 import { SheetModal } from "./SheetModal";
 
@@ -87,7 +88,7 @@ export function ApprovalSheet({
           request,
           pass,
           "PASS_FROZEN",
-          "Blocked — no active pass",
+          "Blocked, no active pass",
           "No active pass was found for this assistant."
         );
       } else if (!evaluation.allowed) {
@@ -123,7 +124,7 @@ export function ApprovalSheet({
           {isBlocked ? (
             <span className="sheet-badge badge-danger">
               <ShieldAlert size={15} aria-hidden="true" />
-              Blocked — no money spent
+              Blocked, no money spent
             </span>
           ) : isStepUp ? (
             <span className="sheet-badge badge-warn">
@@ -147,7 +148,13 @@ export function ApprovalSheet({
         <div className="approval-amount tabular">
           {formatMoneyExact(request.amount_cents, request.currency)}
         </div>
-        <div className="approval-merchant">
+        {request.data_space === "practice" && (
+            <span className="practice-item-chip">Practice · Scripted example</span>
+          )}
+          {request.provenance && (
+            <ProvenanceBadge provenance={request.provenance} showTech={showTech} compact />
+          )}
+          <div className="approval-merchant">
           <Store size={16} aria-hidden="true" />
           <span>{request.merchant}</span>
         </div>
@@ -220,7 +227,7 @@ export function ApprovalSheet({
               disabled={busy}
             >
               <ShieldAlert size={19} aria-hidden="true" />
-              <span>{busy ? "Saving to history…" : "Done — keep blocked"}</span>
+              <span>{busy ? "Saving to history…" : "Done, keep blocked"}</span>
             </button>
             {pass && !pass.frozen && onRequestStopPass && (
               <button
@@ -252,7 +259,7 @@ export function ApprovalSheet({
                   : isStepUp
                     ? authMode === "passkey"
                       ? "Approve with Face ID"
-                      : "Approve (practice mode)"
+                      : "Approve with local key (no passkey)"
                     : authMode === "passkey"
                       ? "Approve with Face ID"
                       : "Approve"}

@@ -15,6 +15,7 @@ import {
   describeScopeShort,
   formatDurationWords,
 } from "../lib/describe";
+import { parseAgentPublicKeyInput } from "../lib/crypto";
 import { triggerHaptic } from "../lib/haptics";
 import type {
   AuthMode,
@@ -37,6 +38,9 @@ export interface CreatePassInput {
   budgetSchedule: BudgetSchedule;
   ttlMinutes: number;
   allowedStores: string[];
+  agentKeyMode?: "generate" | "paste";
+  pastedAgentPublicJwk?: JsonWebKey;
+  pastedAgentThumbprint?: string;
 }
 
 interface CreatePassSheetProps {
@@ -143,6 +147,8 @@ export function CreatePassSheet({ authMode, onClose, onCreate }: CreatePassSheet
   const [ttlMinutes, setTtlMinutes] = useState(120);
   const [stepUp, setStepUp] = useState("80");
   const [storesText, setStoresText] = useState("Iberia, Ryanair");
+  const [agentKeyMode, setAgentKeyMode] = useState<"generate" | "paste">("generate");
+  const [agentKeyInput, setAgentKeyInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -254,8 +260,18 @@ export function CreatePassSheet({ authMode, onClose, onCreate }: CreatePassSheet
     }
     setBusy(true);
     try {
+      let pastedAgentPublicJwk: JsonWebKey | undefined;
+      let pastedAgentThumbprint: string | undefined;
+      if (agentKeyMode === "paste") {
+        const parsed = await parseAgentPublicKeyInput(agentKeyInput);
+        pastedAgentPublicJwk = parsed.publicJwk;
+        pastedAgentThumbprint = parsed.thumbprint;
+      }
       await onCreate({
         agentName: agentName.trim(),
+        agentKeyMode,
+        pastedAgentPublicJwk,
+        pastedAgentThumbprint,
         theme,
         scopes,
         maxSpendCents,
@@ -466,7 +482,7 @@ export function CreatePassSheet({ authMode, onClose, onCreate }: CreatePassSheet
 
                 {recurringMonthly && (
                   <label className="field-block">
-                    <span className="field-label">Reset on day of month (1–28)</span>
+                    <span className="field-label">Reset on day of month (1 to 28)</span>
                     <input
                       type="number"
                       min={1}
@@ -540,7 +556,7 @@ export function CreatePassSheet({ authMode, onClose, onCreate }: CreatePassSheet
                 className="field-input"
                 value={storesText}
                 onChange={(e) => setStoresText(e.target.value)}
-                placeholder="e.g. Iberia, Ryanair — or leave blank for any store"
+                placeholder="e.g. Iberia, Ryanair, or leave blank for any store"
               />
               <div className="chip-row">
                 <button
@@ -564,6 +580,39 @@ export function CreatePassSheet({ authMode, onClose, onCreate }: CreatePassSheet
 
         {step === 4 && (
           <div className="wizard-step">
+            <div className="agent-key-bind-box">
+              <div className="field-label">Bind to an AI agent key , for real agent verification</div>
+              <div className="seg-row" role="radiogroup" aria-label="Agent key binding">
+                <button
+                  type="button"
+                  className={`seg-pill ${agentKeyMode === "generate" ? "active" : ""}`}
+                  onClick={() => setAgentKeyMode("generate")}
+                >
+                  Generate a test agent key for me
+                </button>
+                <button
+                  type="button"
+                  className={`seg-pill ${agentKeyMode === "paste" ? "active" : ""}`}
+                  onClick={() => setAgentKeyMode("paste")}
+                >
+                  Paste my agent&apos;s public key
+                </button>
+              </div>
+              {agentKeyMode === "generate" ? (
+                <p className="field-hint">
+                  Creates a real ECDSA P-256 keypair for this pass and shows the private key once so you can copy it into the Mandate CLI.
+                </p>
+              ) : (
+                <textarea
+                  className="text-input mono"
+                  rows={3}
+                  value={agentKeyInput}
+                  onChange={(e) => setAgentKeyInput(e.target.value)}
+                  placeholder='Paste publicJwk JSON or full output of "mandate agent keygen"'
+                  aria-label="Agent public key JSON"
+                />
+              )}
+            </div>
             <div className="review-summary-card">
               <div className="review-summary-head">
                 <ShieldCheck size={20} aria-hidden="true" />
@@ -574,7 +623,7 @@ export function CreatePassSheet({ authMode, onClose, onCreate }: CreatePassSheet
               </p>
               <div className="review-summary-foot">
                 <Sparkles size={15} aria-hidden="true" />
-                <span>Stores only see an anonymous ID and this rule — never your card.</span>
+                <span>Stores only see an anonymous ID and this rule, never your card.</span>
               </div>
             </div>
           </div>

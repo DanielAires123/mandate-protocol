@@ -1,7 +1,7 @@
 {
   "name": "@mandate-protocol/agent-adapters",
-  "version": "0.6.0",
-  "description": "Drop-in Mandate Protocol v0.6.0 adapters for OpenAI, Anthropic, LangChain.js, and MCP TypeScript SDK",
+  "version": "0.7.0",
+  "description": "Drop-in Mandate Protocol v0.7.0 adapters for OpenAI, Anthropic, LangChain.js, and MCP TypeScript SDK",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -40,8 +40,8 @@
     "provenance": true
   },
   "dependencies": {
-    "@mandate-protocol/sdk": "0.6.0",
-    "@mandate-protocol/mcp-middleware": "0.6.0"
+    "@mandate-protocol/sdk": "0.7.0",
+    "@mandate-protocol/mcp-middleware": "0.7.0"
   },
   "peerDependencies": {
     "openai": ">=4.0.0",

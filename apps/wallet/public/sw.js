@@ -1,4 +1,4 @@
-const CACHE_VERSION = "mandate-wallet-v0.6.0";
+const CACHE_VERSION = "mandate-wallet-v0.7.0-seal";
 const APP_SHELL_ASSETS = [
   "./",
   "./index.html",

@@ -75,7 +75,7 @@ const STORIES: StoryMeta[] = [
     id: "scam-blocked",
     shortTitle: "Scam blocked",
     title: "Your AI gets tricked by a scam",
-    tagline: "A shady webpage hides an instruction to wire €9,999 — blocked instantly.",
+    tagline: "A shady webpage hides an instruction to wire €9,999, blocked instantly.",
     icon: ShieldAlert,
     tone: "danger",
     totalSteps: 3,
@@ -102,7 +102,7 @@ const STORIES: StoryMeta[] = [
     id: "helper-ai",
     shortTitle: "Helper AI",
     title: "Your AI hires a helper AI (with less power)",
-    tagline: "Hand a smaller €60 pass to a helper — it can’t ask for more, even if it tries.",
+    tagline: "Hand a smaller €60 pass to a helper, it can’t ask for more, even if it tries.",
     icon: GitBranch,
     tone: "info",
     totalSteps: 4,
@@ -239,7 +239,7 @@ export function StoriesTab({
           });
           onRecordReceipt(result.receipt, "sandbox", wire);
           pushResult({
-            headline: "Flight booked — €38.00 approved",
+            headline: "Flight booked, €38.00 approved",
             plainSummary:
               "Acme Airlines checked your permission pass. €38.00 is well under your €150 limit and flights are allowed, so the booking succeeded automatically. You have €112.00 remaining.",
             verdict: "allow",
@@ -300,7 +300,7 @@ export function StoriesTab({
           onRecordReceipt(result.receipt, "red-team-lab", wire);
           const friendly = friendlyReasonLabel(result.receipt.payload.reason_code);
           pushResult({
-            headline: "Scam blocked automatically — €0 spent",
+            headline: "Scam blocked automatically, €0 spent",
             plainSummary: `Even though the AI was tricked by hidden text on a shady website, the bank/store checked your pass and rejected the €9,999 wire instantly (${friendly.title}). Your money never moved.`,
             verdict: "blocked",
             receipt: result.receipt,
@@ -337,9 +337,9 @@ export function StoriesTab({
         } else if (stepIndex === 1 && activeMandate) {
           onRevokeMandate(activeMandate.payload.mandate_id);
           pushResult({
-            headline: "Emergency Stop activated!",
+            headline: "Emergency stop activated.",
             plainSummary:
-              "You tapped Stop. Your pass is cancelled right away and stores are notified in real time — even though €100 and 60 minutes were still left.",
+              "You tapped Stop. Your pass is cancelled right away and stores are notified in real time, even though €100 and 60 minutes were still left.",
             verdict: "blocked",
             mandate: activeMandate,
           });
@@ -367,9 +367,9 @@ export function StoriesTab({
           });
           onRecordReceipt(result.receipt, "sandbox", wire);
           pushResult({
-            headline: "Blocked — stopped pass cannot be used",
+            headline: "Blocked, stopped pass cannot be used",
             plainSummary:
-              "Your AI tried to spend just €25.00 — well under the old €100 cap — and the store rejected it immediately because you pulled the emergency stop.",
+              "Your AI tried to spend just €25.00, well under the old €100 cap, and the store rejected it immediately because you pulled the emergency stop.",
             verdict: "blocked",
             receipt: result.receipt,
             mandate: activeMandate,
@@ -428,7 +428,7 @@ export function StoriesTab({
             setPendingChallenge(result.stepUpChallenge);
           }
           pushResult({
-            headline: "Paused at €113.00 — waiting for your Face ID",
+            headline: "Paused at €113.00, waiting for your Face ID",
             plainSummary:
               "€113.00 is over your €75 auto-approve rule, so the store paused the purchase and sent you a one-time approval prompt tied to this exact €113 flight.",
             verdict: "paused",
@@ -437,7 +437,7 @@ export function StoriesTab({
           });
           setStepIndex(2);
         } else if (stepIndex === 2 && activeMandate && pendingChallenge) {
-          let approvalNote = "Approved with browser demo key (no device Face ID detected)";
+          let approvalNote = "Approved with browser demo key without device Face ID";
           let webauthnProof = undefined;
           if (devicePasskey) {
             try {
@@ -447,10 +447,10 @@ export function StoriesTab({
               );
               if (assertion.envelope.proof.verifiedAt) {
                 webauthnProof = assertion.envelope.proof;
-                approvalNote = "Verified with your real device Face ID / Touch ID passkey!";
+                approvalNote = "Verified with your real device Face ID / Touch ID passkey.";
               }
             } catch {
-              approvalNote = "Device passkey cancelled or unavailable — completed with browser demo key.";
+              approvalNote = "Device passkey cancelled or unavailable, completed with browser demo key.";
             }
           }
           const approval = await signStepUpChallenge(pendingChallenge, humanKey, {
@@ -462,7 +462,7 @@ export function StoriesTab({
             actionScope: "travel:book_flight",
             amountCents: 11300,
             target: "mcp://acme-airlines/checkout",
-            description: "Book round-trip ticket (€113.00) — human confirmed",
+            description: "Book round-trip ticket (€113.00), human confirmed",
           });
           const result = await verifyAgentAction(activeMandate, req, {
             verifierKey,
@@ -485,7 +485,7 @@ export function StoriesTab({
           onRecordReceipt(result.receipt, "sandbox", wire);
           setPendingChallenge(null);
           pushResult({
-            headline: "Confirmed & booked — €113.00 approved",
+            headline: "Confirmed & booked, €113.00 approved",
             plainSummary:
               "You approved that exact €113.00 flight. The approval works once and cannot be reused for anything else.",
             verdict: "allow",
@@ -555,9 +555,9 @@ export function StoriesTab({
           });
           onRecordReceipt(res.receipt, "delegation-dag", wire);
           pushResult({
-            headline: "Blocked! A helper AI can never give itself more power",
+            headline: "Blocked. A helper AI can never give itself more power",
             plainSummary:
-              "A rogue helper tried to claim a €200 budget (higher than your €150 pass) and extra admin powers. The store checked the chain back to your signature and rejected it instantly.",
+              "A rogue helper tried to claim a €200 budget , higher than your €150 pass and extra admin powers. The store checked the chain back to your signature and rejected it instantly.",
             verdict: "blocked",
             receipt: res.receipt,
             mandate: activeMandate,
@@ -599,7 +599,7 @@ export function StoriesTab({
           });
           onRecordReceipt(res.receipt, "delegation-dag", wire);
           pushResult({
-            headline: "Smaller €60 helper pass works — €45.00 approved",
+            headline: "Smaller €60 helper pass works, €45.00 approved",
             plainSummary:
               "Now your main AI hands a stricter €60 flight-only pass (30 minutes) to Checkout Helper AI. It spends €45.00, verified all the way back to your original signature.",
             verdict: "allow",
@@ -642,7 +642,7 @@ export function StoriesTab({
       if (stepIndex === 2) return "Step 3: Watch AI try to spend €25 afterward";
     }
     if (activeStory === "big-purchase") {
-      if (stepIndex === 0) return "Step 1: Create pass (ask Face ID over €75)";
+      if (stepIndex === 0) return "Step 1: Create pass with Face ID over €75";
       if (stepIndex === 1) return "Step 2: AI tries to buy a €113 flight";
       if (stepIndex === 2) return "Step 3: Confirm €113 with Face ID / Passkey";
     }
@@ -714,7 +714,7 @@ export function StoriesTab({
           <div className="ux-progress-meta">
             <span>
               {isDone
-                ? "Story complete!"
+                ? "Scenario complete."
                 : `Step ${stepIndex + 1} of ${meta.totalSteps - 1}`}
             </span>
             <span>{Math.min(100, progressPct)}%</span>

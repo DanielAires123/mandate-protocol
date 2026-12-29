@@ -1,19 +1,6 @@
-import {
-  ArrowRight,
-  Compass,
-  CreditCard,
-  Fingerprint,
-  GitBranch,
-  OctagonX,
-  Receipt,
-  ShieldAlert,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  Store,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Explain } from "./Explain";
+import { SealMark } from "./SealMark";
 import { useUx } from "../context/UxContext";
 import type { ActiveTab } from "./Header";
 import type { StoryId } from "./StoriesTab";
@@ -29,60 +16,49 @@ export function HomeTab({ onNavigate, onStartStory, receiptCount }: HomeTabProps
 
   return (
     <div className="ux-home">
-      {/* Hero */}
-      <section className="ux-hero" aria-labelledby="home-hero-title">
-        <div className="ux-hero-badge">
-          <ShieldCheck size={15} aria-hidden="true" />
-          <span>Like Apple Pay &amp; Face ID — built for AI assistants</span>
+      <section className="home-hero" aria-labelledby="home-hero-title">
+        <div className="hero-seal-row">
+          <SealMark variant="intact" size={20} stamp />
+          <span>Signed permission passes for AI</span>
         </div>
 
-        <h1 id="home-hero-title" className="ux-hero-title">
-          Let your AI assistant act for you — safely.
-        </h1>
+        <h1 id="home-hero-title">Spending limits for your AI assistants.</h1>
 
-        <p className="ux-hero-lead">
-          Give any AI assistant a temporary{" "}
-          <Explain term="permission-pass">permission pass</Explain> with a strict spending limit,
-          a short time window, and an instant{" "}
-          <Explain term="kill-switch">emergency stop</Explain>. Stores check your pass
-          automatically, block anything outside your rules, and save a{" "}
-          <Explain term="receipt-history">tamper-proof receipt</Explain>.
+        <p className="home-hero-sub">
+          Stamp a <Explain term="permission-pass">permission pass</Explain>, such as €150 for
+          flights until 6 pm, with a one-tap <Explain term="kill-switch">emergency stop</Explain>, and stores
+          verify your seal and return a <Explain term="receipt-history">signed receipt</Explain>.
         </p>
 
-        <div className="ux-hero-actions">
+        <div className="home-hero-actions">
           <button
             type="button"
-            className="ux-btn-primary ux-btn-lg"
+            className="btn-primary"
             onClick={() => onStartStory("book-flight")}
           >
-            <Sparkles size={18} aria-hidden="true" />
-            Try an interactive story
-            <ArrowRight size={18} aria-hidden="true" />
+            Try a scenario
+            <ArrowRight size={15} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className="ux-btn-secondary ux-btn-lg"
+            className="btn-secondary"
             onClick={() => onNavigate("wallet")}
           >
-            <Wallet size={18} aria-hidden="true" />
             Open My Wallet
           </button>
 
-          <button type="button" className="ux-btn-ghost ux-btn-lg" onClick={openTour}>
-            <Compass size={17} aria-hidden="true" />
-            Take 1-minute tour
+          <button type="button" className="ux-btn-ghost" onClick={openTour}>
+            1-minute tour
           </button>
         </div>
 
         <p className="ux-hero-trust">
-          Everything runs live right here in your browser with real{" "}
-          <Explain term="passkey">passkey-grade security</Explain>. No sign-up, no real money spent.
+          <Explain term="passkey">Passkey</Explain> and signature checks run locally in your browser.
           {receiptCount > 0 && (
             <>
               {" "}
-              You already have <strong>{receiptCount}</strong> saved{" "}
-              {receiptCount === 1 ? "receipt" : "receipts"} in{" "}
+              <strong>{receiptCount}</strong> saved {receiptCount === 1 ? "receipt" : "receipts"} in{" "}
               <button
                 type="button"
                 className="ux-inline-link"
@@ -96,160 +72,95 @@ export function HomeTab({ onNavigate, onStartStory, receiptCount }: HomeTabProps
         </p>
       </section>
 
-      {/* 3-Step Visual Explainer */}
       <section className="ux-section" aria-labelledby="how-it-works-title">
         <div className="ux-section-head">
-          <span className="ux-eyebrow">How it works in 3 steps</span>
-          <h2 id="how-it-works-title">Simple rules you control. Enforced by math.</h2>
+          <h2 id="how-it-works-title">How a sealed pass works</h2>
         </div>
 
         <div className="ux-steps-grid">
           <article className="ux-step-card">
             <div className="ux-step-num" aria-hidden="true">1</div>
-            <div className="ux-step-icon">
-              <Fingerprint size={24} aria-hidden="true" />
-            </div>
-            <h3>You set the rules</h3>
-            <p>
-              Approve a plain-English pass with Face ID or Touch ID — for example:{" "}
-              <em>“My travel assistant can spend up to €150 on flights for the next hour.”</em>
-            </p>
+            <h3>Stamp a limit</h3>
+            <p>Approve €150 on flights for 60 minutes with Face ID or Touch ID.</p>
           </article>
 
           <article className="ux-step-card">
             <div className="ux-step-num" aria-hidden="true">2</div>
-            <div className="ux-step-icon">
-              <CreditCard size={24} aria-hidden="true" />
-            </div>
-            <h3>Your AI acts within them</h3>
-            <p>
-              Your assistant books tickets or pays invoices using your pass — without ever seeing
-              your bank login, credit card number, or full account access.
-            </p>
+            <h3>Assistant acts safely</h3>
+            <p>It presents the signed pass without ever seeing your card or login.</p>
           </article>
 
           <article className="ux-step-card">
             <div className="ux-step-num" aria-hidden="true">3</div>
-            <div className="ux-step-icon">
-              <Store size={24} aria-hidden="true" />
-            </div>
-            <h3>Stores check — anything else is blocked</h3>
-            <p>
-              Before taking money, the store checks your pass automatically. Overspending, scams,
-              or stopped passes are rejected on the spot, and you get a clear receipt.
-            </p>
+            <h3>Stores verify and seal</h3>
+            <p>Over-budget, expired, or stopped calls fail before payment.</p>
           </article>
         </div>
       </section>
 
-      {/* Why This Matters — Relatable Scenarios */}
-      <section className="ux-section" aria-labelledby="why-matters-title">
+      <section className="ux-section" aria-labelledby="scenarios-title">
         <div className="ux-section-head">
-          <span className="ux-eyebrow">Why this matters</span>
-          <h2 id="why-matters-title">Pick a real-life situation and see it happen live</h2>
-          <p className="ux-section-sub">
-            Click any card below to step through the story yourself in under 30 seconds.
-          </p>
+          <h2 id="scenarios-title">Guided practice scenarios</h2>
         </div>
 
         <div className="ux-stories-preview-grid">
           <button
             type="button"
-            className="ux-story-preview-card danger"
+            className="ux-story-preview"
+            onClick={() => onStartStory("book-flight")}
+          >
+            <h3>Book a €120 flight</h3>
+            <p>Stamp a €150 travel pass, buy a €120 ticket, and inspect the receipt.</p>
+            <span className="ux-story-preview-cta">Run scenario</span>
+          </button>
+
+          <button
+            type="button"
+            className="ux-story-preview"
             onClick={() => onStartStory("scam-blocked")}
           >
-            <div className="ux-story-preview-icon danger">
-              <ShieldAlert size={22} aria-hidden="true" />
-            </div>
-            <h3>AI tricked by a scam</h3>
-            <p>
-              A shady webpage hides secret text telling your AI to wire €9,999 to a scammer.
-              Your pass blocks it automatically.
-            </p>
-            <span className="ux-story-preview-cta">
-              Try this story <ArrowRight size={15} aria-hidden="true" />
-            </span>
+            <h3>Block a €9,999 prompt injection</h3>
+            <p>A hidden webpage note tells the assistant to wire €9,999. Rejected.</p>
+            <span className="ux-story-preview-cta">Run scenario</span>
           </button>
 
           <button
             type="button"
-            className="ux-story-preview-card warn"
-            onClick={() => onStartStory("big-purchase")}
-          >
-            <div className="ux-story-preview-icon warn">
-              <Fingerprint size={22} aria-hidden="true" />
-            </div>
-            <h3>Big purchase pauses for Face ID</h3>
-            <p>
-              Small buys go through automatically, but a €113 ticket pauses and asks you to confirm
-              that exact purchase with Face ID first.
-            </p>
-            <span className="ux-story-preview-cta">
-              Try this story <ArrowRight size={15} aria-hidden="true" />
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="ux-story-preview-card stop"
+            className="ux-story-preview"
             onClick={() => onStartStory("emergency-stop")}
           >
-            <div className="ux-story-preview-icon stop">
-              <OctagonX size={22} aria-hidden="true" />
-            </div>
-            <h3>AI acts after you said stop</h3>
-            <p>
-              You change your mind and tap the red Emergency Stop button. The very next action your
-              AI tries is blocked in milliseconds.
-            </p>
-            <span className="ux-story-preview-cta">
-              Try this story <ArrowRight size={15} aria-hidden="true" />
-            </span>
+            <h3>Break the seal instantly</h3>
+            <p>Stop an active pass in one click and watch the next charge fail.</p>
+            <span className="ux-story-preview-cta">Run scenario</span>
           </button>
 
           <button
             type="button"
-            className="ux-story-preview-card info"
+            className="ux-story-preview"
             onClick={() => onStartStory("helper-ai")}
           >
-            <div className="ux-story-preview-icon info">
-              <GitBranch size={22} aria-hidden="true" />
-            </div>
-            <h3>Your AI hires a helper AI</h3>
-            <p>
-              Your travel assistant hands a smaller €60 pass to a checkout helper — and math
-              prevents the helper from ever asking for more.
-            </p>
-            <span className="ux-story-preview-cta">
-              Try this story <ArrowRight size={15} aria-hidden="true" />
-            </span>
+            <h3>Delegate a €60 sub-pass</h3>
+            <p>Hand a €60 sub-pass to a checkout helper. It cannot raise the cap.</p>
+            <span className="ux-story-preview-cta">Run scenario</span>
           </button>
         </div>
       </section>
 
-      {/* Simple vs Expert Callout */}
       <section className="ux-mode-callout" aria-label="Simple and Expert view options">
         <div className="ux-mode-callout-body">
-          <div className="ux-mode-callout-icon" aria-hidden="true">
-            {mode === "simple" ? <Receipt size={22} /> : <Sliders size={22} />}
-          </div>
           <div>
-            <h3>
-              {mode === "simple"
-                ? "You’re in Simple mode — zero jargon, full protection"
-                : "You’re in Expert mode — full cryptographic details visible"}
-            </h3>
+            <h3>{mode === "simple" ? "Simple mode is active" : "Expert mode is active"}</h3>
             <p>
               {mode === "simple"
-                ? "We keep things in plain English and tuck technical signatures behind “Show technical details”. Are you a developer or security engineer?"
-                : "You’re seeing raw digital signatures, hash chains, and protocol fields across the app. Want everyday language instead?"}
+                ? "Signatures and hashes stay tucked behind expandable details."
+                : "Raw signatures, hash chains, and protocol fields are visible on every screen."}
             </p>
           </div>
         </div>
         <div className="ux-mode-callout-actions">
           <button
             type="button"
-            className="ux-btn-secondary"
+            className="btn-secondary"
             onClick={() => setMode(mode === "simple" ? "expert" : "simple")}
           >
             {mode === "simple" ? "Switch to Expert mode" : "Switch to Simple mode"}
@@ -259,7 +170,7 @@ export function HomeTab({ onNavigate, onStartStory, receiptCount }: HomeTabProps
             className="ux-btn-ghost"
             onClick={() => onNavigate("sandbox")}
           >
-            Open Developer Workbench →
+            Open developer tools
           </button>
         </div>
       </section>

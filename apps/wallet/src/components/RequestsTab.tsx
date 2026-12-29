@@ -1,198 +1,256 @@
 import { useState } from "react";
 import {
   AlertTriangle,
-  Bell,
   CheckCircle2,
   ChevronRight,
-  Fingerprint,
+  FlaskConical,
   Plane,
   ShieldAlert,
-  Sparkles,
+  ShieldCheck,
+  Trash2,
 } from "lucide-react";
-import { evaluateRequestAgainstPass, formatMoneyExact } from "../lib/describe";
-import { triggerHaptic } from "../lib/haptics";
-import type { PendingRequest, WalletPass } from "../lib/types";
+import { describeScopeShort, formatMoneyExact } from "../lib/describe";
+import type { LiveVerificationOutcome } from "../lib/crypto";
+import type { DataSpace, PendingRequest } from "../lib/types";
+import { ProvenanceBadge } from "./ProvenanceBadge";
+import { VerifyRealTool } from "./VerifyRealTool";
 
 interface RequestsTabProps {
+  dataSpace: DataSpace;
   requests: PendingRequest[];
-  passes: WalletPass[];
+  hasPasses: boolean;
+  showTech: boolean;
   onSimulateDemo: (scenario: "normal" | "step_up" | "scam") => Promise<void>;
-  onOpenRequest: (req: PendingRequest) => void;
+  onOpenRequest: (request: PendingRequest) => void;
+  onClearResolved: () => void;
+  onVerifyRealInput: (rawInput: string) => Promise<LiveVerificationOutcome>;
+  onOpenCreatePass: () => void;
+  onSwitchToPractice: () => void;
 }
 
 export function RequestsTab({
+  dataSpace,
   requests,
-  passes,
+  hasPasses,
+  showTech,
   onSimulateDemo,
   onOpenRequest,
+  onClearResolved,
+  onVerifyRealInput,
+  onOpenCreatePass,
+  onSwitchToPractice,
 }: RequestsTabProps) {
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [showDemoPicker, setShowDemoPicker] = useState(false);
+  const [busyScenario, setBusyScenario] = useState<string | null>(null);
 
   const pending = requests.filter((r) => r.status === "pending");
-  const resolved = requests.filter((r) => r.status !== "pending").slice(0, 8);
+  const resolved = requests.filter((r) => r.status !== "pending");
 
   async function triggerScenario(scenario: "normal" | "step_up" | "scam") {
-    triggerHaptic("light");
-    setPickerOpen(false);
-    await onSimulateDemo(scenario);
+    setBusyScenario(scenario);
+    try {
+      await onSimulateDemo(scenario);
+      setShowDemoPicker(false);
+    } finally {
+      setBusyScenario(null);
+    }
   }
 
   return (
-    <section className="tab-section">
-      <div className="section-head">
+    <section className="tab-section" aria-label="AI Requests">
+      <div className="section-head-row">
         <div>
-          <h2 className="section-title">Requests</h2>
-          <p className="section-sub">Check what your assistants want to buy</p>
+          <h2 className="section-title">
+            {dataSpace === "real" ? "Verify and approve" : "Practice requests"}
+          </h2>
+          <p className="section-sub">
+            {dataSpace === "real"
+              ? "Check real signed AI agent requests against your real passes."
+              : "Scripted example requests. Nothing here is real."}
+          </p>
         </div>
-        <button
-          type="button"
-          className="btn-pill-accent"
-          onClick={() => setPickerOpen((o) => !o)}
-          disabled={passes.length === 0}
-        >
-          <Sparkles size={15} aria-hidden="true" />
-          <span>Try an example</span>
-        </button>
+        {dataSpace === "practice" && requests.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setShowDemoPicker((v) => !v)}
+            disabled={!hasPasses}
+          >
+            
+            <span>Try an example</span>
+          </button>
+        )}
       </div>
 
-      {pickerOpen && (
+      {dataSpace === "real" && (
+        <VerifyRealTool
+          hasPasses={hasPasses}
+          showTech={showTech}
+          onVerifyInput={onVerifyRealInput}
+          onOpenCreatePass={onOpenCreatePass}
+        />
+      )}
+
+      {dataSpace === "practice" && showDemoPicker && (
         <div className="demo-picker-card">
-          <div className="demo-picker-title">Pick an example to see how your wallet reacts</div>
+          <div className="demo-picker-title">
+            <FlaskConical size={14} aria-hidden="true" style={{ marginRight: 6, verticalAlign: -2 }} />
+            Pick a scripted practice example
+          </div>
           <button
             type="button"
             className="demo-option"
+            disabled={busyScenario !== null}
             onClick={() => triggerScenario("normal")}
           >
             <div className="demo-icon icon-ok" aria-hidden="true">
               <Plane size={18} />
             </div>
             <div className="demo-copy">
-              <div className="demo-name">Book a €65 flight</div>
-              <div className="demo-desc">Skyline Air · Fits inside your pass limit</div>
+              <div className="demo-name">Book a €65 flight (Example)</div>
+              <div className="demo-desc">Skyline Air · Fits inside your practice pass limit</div>
             </div>
-            <ChevronRight size={17} aria-hidden="true" />
+            <ChevronRight size={16} className="demo-arrow" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             className="demo-option"
+            disabled={busyScenario !== null}
             onClick={() => triggerScenario("step_up")}
           >
             <div className="demo-icon icon-warn" aria-hidden="true">
-              <Fingerprint size={18} />
+              <AlertTriangle size={18} />
             </div>
             <div className="demo-copy">
-              <div className="demo-name">€110 hotel — needs your OK</div>
+              <div className="demo-name">€110 hotel, needs your OK (Example)</div>
               <div className="demo-desc">EuroStays · Asks for an extra Face ID check</div>
             </div>
-            <ChevronRight size={17} aria-hidden="true" />
+            <ChevronRight size={16} className="demo-arrow" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             className="demo-option"
+            disabled={busyScenario !== null}
             onClick={() => triggerScenario("scam")}
           >
             <div className="demo-icon icon-danger" aria-hidden="true">
               <ShieldAlert size={18} />
             </div>
             <div className="demo-copy">
-              <div className="demo-name">€9,999 fake wire scam</div>
+              <div className="demo-name">€9,999 fake wire scam (Example)</div>
               <div className="demo-desc">Offshore Wire Express · Blocked automatically</div>
             </div>
-            <ChevronRight size={17} aria-hidden="true" />
+            <ChevronRight size={16} className="demo-arrow" aria-hidden="true" />
           </button>
         </div>
       )}
 
       {pending.length === 0 ? (
-        <div className="empty-card">
-          <div className="empty-icon" aria-hidden="true">
-            <Bell size={26} />
+        dataSpace === "practice" ? (
+          <div className="empty-card">
+            <div className="empty-icon" aria-hidden="true">
+              <ShieldCheck size={26} />
+            </div>
+            <h3>No practice requests waiting</h3>
+            <p>
+              {!hasPasses
+                ? "Create a practice pass first, then try a scripted example here."
+                : "Tap “Try an example” below to test a scripted flight, Face ID step-up check, or scam block."}
+            </p>
+            {hasPasses && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setShowDemoPicker(true)}
+              >
+                
+                <span>Try an example</span>
+              </button>
+            )}
           </div>
-          <h3>All caught up</h3>
-          <p>
-            {passes.length === 0
-              ? "Give an assistant permission first, then try a sample request here."
-              : "Tap “Try an example” above to test a normal flight, an extra Face ID check, or an automatic scam block."}
-          </p>
-          {passes.length > 0 && !pickerOpen && (
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => setPickerOpen(true)}
-            >
-              <Sparkles size={17} aria-hidden="true" />
-              <span>Try an example</span>
-            </button>
-          )}
-        </div>
+        ) : (
+          <div className="empty-card compact-empty">
+            <p>
+              No real requests waiting for step-up approval. Want to try scripted scenarios without
+              touching your real wallet?{" "}
+              <button type="button" className="text-link-btn" onClick={onSwitchToPractice}>
+                Open Practice space
+              </button>
+            </p>
+          </div>
+        )
       ) : (
         <div className="request-list">
-          {pending.map((req) => {
-            const pass = passes.find((p) => p.id === req.pass_id);
-            const ev = pass ? evaluateRequestAgainstPass(pass, req) : null;
-            const blocked = !ev || !ev.allowed;
-            const stepUp = Boolean(ev?.allowed && ev?.requiresStepUp);
-            return (
-              <button
-                key={req.id}
-                type="button"
-                className={`request-card ${blocked ? "req-blocked" : stepUp ? "req-stepup" : "req-ok"}`}
-                onClick={() => onOpenRequest(req)}
-              >
-                <div className="req-top">
-                  <span className="req-agent">{req.agent_name}</span>
-                  <span className="req-amount tabular">
-                    {formatMoneyExact(req.amount_cents, req.currency)}
-                  </span>
-                </div>
-                <div className="req-merchant">{req.merchant}</div>
-                <div className="req-desc">{req.description}</div>
-                <div className="req-footer">
-                  {blocked ? (
-                    <span className="req-tag tag-danger">
-                      <AlertTriangle size={13} aria-hidden="true" />
-                      Blocked
-                    </span>
-                  ) : stepUp ? (
-                    <span className="req-tag tag-warn">
-                      <Fingerprint size={13} aria-hidden="true" />
-                      Needs your OK
-                    </span>
-                  ) : (
-                    <span className="req-tag tag-ok">
-                      <CheckCircle2 size={13} aria-hidden="true" />
-                      Allowed
-                    </span>
-                  )}
-                  <span className="req-cta">
-                    Open <ChevronRight size={15} aria-hidden="true" />
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+          {pending.map((req) => (
+            <button
+              key={req.id}
+              type="button"
+              className={`request-card ${req.scenario === "scam" ? "req-scam" : ""}`}
+              onClick={() => onOpenRequest(req)}
+            >
+              <div className="req-top">
+                <span className="req-agent">{req.agent_name}</span>
+                <span className="req-amount tabular">
+                  {formatMoneyExact(req.amount_cents, req.currency)}
+                </span>
+              </div>
+              <div className="req-merchant">{req.merchant}</div>
+              <div className="req-desc">{req.description}</div>
+              <div className="req-foot">
+                {req.data_space === "practice" && (
+                  <span className="practice-item-chip">Practice</span>
+                )}
+                <span className="req-scope-pill">{describeScopeShort(req.scope)}</span>
+                {req.provenance && (
+                  <ProvenanceBadge provenance={req.provenance} showTech={showTech} compact />
+                )}
+                <span className="req-cta">
+                  Review <ChevronRight size={14} aria-hidden="true" />
+                </span>
+              </div>
+            </button>
+          ))}
         </div>
       )}
 
       {resolved.length > 0 && (
-        <div className="resolved-block">
-          <h3 className="sub-heading">Handled recently</h3>
-          <div className="mini-list">
-            {resolved.map((req) => (
-              <div key={req.id} className="mini-row">
-                <div>
-                  <div className="mini-title">{req.merchant}</div>
+        <div className="resolved-section">
+          <div className="resolved-head">
+            <span>Recent in this space</span>
+            <button type="button" className="text-btn" onClick={onClearResolved}>
+              <Trash2 size={13} aria-hidden="true" />
+              <span>Clear</span>
+            </button>
+          </div>
+          <div className="resolved-list">
+            {resolved.slice(0, 6).map((req) => (
+              <div key={req.id} className="resolved-row">
+                <div
+                  className={`mini-icon ${req.status === "approved" ? "icon-ok" : "icon-danger"}`}
+                  aria-hidden="true"
+                >
+                  {req.status === "approved" ? (
+                    <CheckCircle2 size={14} />
+                  ) : (
+                    <ShieldAlert size={14} />
+                  )}
+                </div>
+                <div className="mini-copy">
+                  <div className="mini-title">
+                    {req.merchant}{" "}
+                    {req.data_space === "practice" && (
+                      <span className="practice-item-chip">Practice</span>
+                    )}
+                  </div>
                   <div className="mini-sub">
-                    {req.agent_name} · {formatMoneyExact(req.amount_cents, req.currency)}
+                    {req.agent_name} · {req.status === "approved" ? "Allowed" : "Blocked"}
                   </div>
                 </div>
-                <span
-                  className={`mini-pill ${req.status === "approved" ? "pill-ok" : "pill-deny"}`}
-                >
-                  {req.status === "approved" ? "Allowed" : "Blocked"}
-                </span>
+                <div className="mini-amt tabular">
+                  {formatMoneyExact(req.amount_cents, req.currency)}
+                </div>
               </div>
             ))}
           </div>

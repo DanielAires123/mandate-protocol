@@ -139,7 +139,7 @@ export function ForensicLedgerTab({
   const handleExportMarkdown = () => {
     const stamp = new Date().toISOString().slice(0, 10);
     const lines = [
-      "# Mandate Protocol v0.5.0 — Forensic Audit & Chargeback Evidence Report",
+      "# Mandate Protocol v0.5.0. Forensic Audit & Chargeback Evidence Report",
       "",
       `- **Exported At:** ${new Date().toISOString()}`,
       `- **Chain Integrity Status:** ${chainStatus.valid ? "VERIFIED (INTACT)" : `TAMPER DETECTED AT ENTRY #${chainStatus.brokenIndex}`}`,
@@ -157,7 +157,7 @@ export function ForensicLedgerTab({
       "",
       "## Cryptographic Proof Note",
       "",
-      "Every receipt above is signed with ECDSA P-256 and chained via SHA-256 over canonical JSON (index, prevHash, receipt_payload, verifier_signature). Any post-hoc database alteration breaks both the hash chain and the ECDSA P-256 signature.",
+      "Every receipt above is signed with ECDSA P-256 and chained via SHA-256 over canonical JSON , index, prevHash, receipt_payload, verifier_signature. Any post-hoc database alteration breaks both the hash chain and the ECDSA P-256 signature.",
     ];
     triggerDownload(`mandate-compliance-report-${stamp}.md`, lines.join("\n"), "text/markdown");
   };

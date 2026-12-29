@@ -1,28 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
   BookOpen,
   ChevronDown,
-  Code2,
   Compass,
   FileCheck2,
   Flame,
   GitBranch,
   HelpCircle,
-  Home,
   Menu,
   Moon,
   Network,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Store,
   Sun,
   Terminal,
-  Wallet,
   X,
 } from "lucide-react";
 import { useUx } from "../context/UxContext";
+import { SealMark } from "./SealMark";
 
 export type ActiveTab =
   | "home"
@@ -45,44 +41,44 @@ export const DEV_TABS: {
 }[] = [
   {
     id: "sandbox",
-    label: "Studio Builder",
-    desc: "Custom rules, presets & edge verifier",
+    label: "Studio builder",
+    desc: "Custom rules, presets, and edge verifier",
     icon: ShieldCheck,
   },
   {
     id: "merchant",
-    label: "Merchant Dashboard",
-    desc: "Store-side receipts, stats & webhooks",
+    label: "Merchant dashboard",
+    desc: "Store receipts, stats, and webhooks",
     icon: Store,
   },
   {
     id: "delegation",
-    label: "Delegation DAG",
-    desc: "Multi-agent sub-passes & privacy",
+    label: "Delegation graph",
+    desc: "Multi-agent sub-passes and privacy",
     icon: GitBranch,
   },
   {
     id: "attack-lab",
-    label: "Red Team Lab",
-    desc: "Prompt-injection & replay attacks",
+    label: "Red team lab",
+    desc: "Prompt-injection and replay checks",
     icon: Flame,
   },
   {
     id: "ledger",
-    label: "Forensic Ledger",
-    desc: "Hash chain, tamper test & JSON verifier",
+    label: "Forensic ledger",
+    desc: "Hash chain, tamper test, and JSON verifier",
     icon: FileCheck2,
   },
   {
     id: "mcp-guard",
-    label: "2-Line MCP Guard",
-    desc: "Drop-in middleware code snippets",
+    label: "MCP guard",
+    desc: "Drop-in middleware snippets",
     icon: Terminal,
   },
   {
     id: "architecture",
     label: "Architecture",
-    desc: "Protocol flow & comparisons",
+    desc: "Protocol flow and comparisons",
     icon: Network,
   },
 ];
@@ -102,11 +98,10 @@ interface HeaderProps {
 export function Header({
   activeTab,
   onTabChange,
-  humanKeyThumbprint,
   ledgerCount,
   chainValid,
 }: HeaderProps) {
-  const { mode, setMode, theme, toggleTheme, openGlossary, openTour } = useUx();
+  const { mode, setMode, theme, toggleTheme, dataSpace, requestDataSpace, openGlossary, openTour } = useUx();
   const [devMenuOpen, setDevMenuOpen] = useState(false);
   const [helpMenuOpen, setHelpMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -150,7 +145,6 @@ export function Header({
     <>
       <header className="top-header">
         <div className="header-inner">
-          {/* Brand */}
           <button
             type="button"
             className="brand-group brand-btn"
@@ -158,24 +152,12 @@ export function Header({
             aria-label="Mandate Studio Home"
           >
             <div className="brand-mark" aria-hidden="true">
-              <ShieldCheck size={19} />
+              <SealMark variant="intact" size={22} />
             </div>
-            <div className="brand-text">
-              <div className="brand-title">
-                Mandate Studio <span className="version-pill">v0.6.0</span>
-              </div>
-              <div className="brand-subtitle">
-                {mode === "simple"
-                  ? "Safe permissions for AI assistants"
-                  : humanKeyThumbprint
-                    ? `WebCrypto ECDSA P-256 · ${chainValid ? "Chain Verified" : "Chain Tampered"}`
-                    : "Initializing WebCrypto…"}
-              </div>
-            </div>
+            <div className="brand-title">Mandate Studio</div>
           </button>
 
-          {/* Desktop Primary Nav + For Developers Dropdown */}
-          <nav className="nav-tabs desktop-only" aria-label="Main navigation" role="tablist">
+          <nav className="nav-primary desktop-only" aria-label="Main navigation" role="tablist">
             <button
               type="button"
               role="tab"
@@ -183,7 +165,6 @@ export function Header({
               className={`nav-tab ${activeTab === "home" ? "active" : ""}`}
               onClick={() => selectTab("home")}
             >
-              <Home size={15} aria-hidden="true" />
               Home
             </button>
             <button
@@ -193,7 +174,6 @@ export function Header({
               className={`nav-tab ${activeTab === "stories" ? "active" : ""}`}
               onClick={() => selectTab("stories")}
             >
-              <Sparkles size={15} aria-hidden="true" />
               Try It
             </button>
             <button
@@ -203,7 +183,6 @@ export function Header({
               className={`nav-tab ${activeTab === "wallet" ? "active" : ""}`}
               onClick={() => selectTab("wallet")}
             >
-              <Wallet size={15} aria-hidden="true" />
               My Wallet
             </button>
             <button
@@ -213,14 +192,10 @@ export function Header({
               className={`nav-tab ${activeTab === "activity" ? "active" : ""}`}
               onClick={() => selectTab("activity")}
             >
-              <Activity size={15} aria-hidden="true" />
-              Activity
-              {ledgerCount > 0 && (
-                <span className={`tab-badge ${chainValid ? "" : "danger"}`}>{ledgerCount}</span>
-              )}
+              Activity{ledgerCount > 0 ? ` (${ledgerCount})` : ""}
+              {!chainValid && ledgerCount > 0 ? " !" : ""}
             </button>
 
-            {/* For Developers Dropdown */}
             <div className="nav-dropdown" ref={devMenuRef}>
               <button
                 type="button"
@@ -229,16 +204,13 @@ export function Header({
                 aria-haspopup="menu"
                 onClick={() => setDevMenuOpen((v) => !v)}
               >
-                <Code2 size={15} aria-hidden="true" />
-                <span>{activeDev ? `Dev: ${activeDev.label}` : "For developers"}</span>
+                <span>{activeDev ? activeDev.label : "For developers"}</span>
                 <ChevronDown size={14} aria-hidden="true" />
               </button>
 
               {devMenuOpen && (
-                <div className="nav-dropdown-menu" role="menu" aria-label="Developer tools">
-                  <div className="nav-dropdown-header">
-                    Developer &amp; Security Workbench
-                  </div>
+                <div className="nav-dropdown-menu dev-dropdown" role="menu" aria-label="Developer tools">
+                  <div className="nav-dropdown-header">Developer tools</div>
                   {DEV_TABS.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -249,7 +221,7 @@ export function Header({
                         className={`nav-dropdown-item ${activeTab === item.id ? "active" : ""}`}
                         onClick={() => selectTab(item.id)}
                       >
-                        <Icon size={16} aria-hidden="true" />
+                        <Icon size={15} aria-hidden="true" />
                         <div>
                           <div className="nav-dropdown-label">{item.label}</div>
                           <div className="nav-dropdown-desc">{item.desc}</div>
@@ -262,12 +234,28 @@ export function Header({
             </div>
           </nav>
 
-          {/* Right Controls: Simple/Expert toggle, Theme, Help, Wallet PWA, Mobile Menu */}
-          <div className="header-right-actions">
-            <div className="mode-switch" role="group" aria-label="Display complexity">
+          <div className="header-controls">
+            <div className="space-switch" role="group" aria-label="Data space">
               <button
                 type="button"
-                className={`mode-switch-btn ${mode === "simple" ? "active" : ""}`}
+                className={`space-switch-btn ${dataSpace === "real" ? "active real" : ""}`}
+                onClick={() => requestDataSpace("real")}
+              >
+                My data
+              </button>
+              <button
+                type="button"
+                className={`space-switch-btn ${dataSpace === "practice" ? "active practice" : ""}`}
+                onClick={() => requestDataSpace("practice")}
+              >
+                Practice
+              </button>
+            </div>
+
+            <div className="mode-toggle desktop-only" role="group" aria-label="Display complexity">
+              <button
+                type="button"
+                className={`mode-btn ${mode === "simple" ? "active" : ""}`}
                 aria-pressed={mode === "simple"}
                 onClick={() => setMode("simple")}
               >
@@ -275,7 +263,7 @@ export function Header({
               </button>
               <button
                 type="button"
-                className={`mode-switch-btn ${mode === "expert" ? "active" : ""}`}
+                className={`mode-btn ${mode === "expert" ? "active" : ""}`}
                 aria-pressed={mode === "expert"}
                 onClick={() => setMode("expert")}
               >
@@ -290,23 +278,23 @@ export function Header({
               aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
               title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
             >
-              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
             </button>
 
             <div className="nav-dropdown" ref={helpMenuRef}>
               <button
                 type="button"
                 className="header-icon-btn"
-                aria-label="Help, guided tour, and glossary"
+                aria-label="Help, tour, and glossary"
                 aria-expanded={helpMenuOpen}
                 aria-haspopup="menu"
                 onClick={() => setHelpMenuOpen((v) => !v)}
               >
-                <HelpCircle size={17} />
+                <HelpCircle size={15} />
               </button>
 
               {helpMenuOpen && (
-                <div className="nav-dropdown-menu nav-dropdown-right" role="menu">
+                <div className="nav-dropdown-menu nav-dropdown-right help-dropdown" role="menu">
                   <button
                     type="button"
                     role="menuitem"
@@ -316,10 +304,10 @@ export function Header({
                       openTour();
                     }}
                   >
-                    <Compass size={16} aria-hidden="true" />
+                    <Compass size={15} aria-hidden="true" />
                     <div>
-                      <div className="nav-dropdown-label">Take 1-minute tour</div>
-                      <div className="nav-dropdown-desc">Quick walkthrough of Mandate Studio</div>
+                      <div className="nav-dropdown-label">Guided tour</div>
+                      <div className="nav-dropdown-desc">Quick overview of how passes work</div>
                     </div>
                   </button>
                   <button
@@ -331,25 +319,32 @@ export function Header({
                       openGlossary();
                     }}
                   >
-                    <BookOpen size={16} aria-hidden="true" />
+                    <BookOpen size={15} aria-hidden="true" />
                     <div>
-                      <div className="nav-dropdown-label">Plain-English Glossary</div>
-                      <div className="nav-dropdown-desc">Every term explained without jargon</div>
+                      <div className="nav-dropdown-label">Glossary</div>
+                      <div className="nav-dropdown-desc">Plain definitions of protocol terms</div>
                     </div>
                   </button>
+                  <a
+                    role="menuitem"
+                    className="nav-dropdown-item"
+                    href="./wallet/"
+                    onClick={() => setHelpMenuOpen(false)}
+                  >
+                    <Smartphone size={15} aria-hidden="true" />
+                    <div>
+                      <div className="nav-dropdown-label">Phone wallet app</div>
+                      <div className="nav-dropdown-desc">Install Mandate Wallet on your phone</div>
+                    </div>
+                  </a>
                 </div>
               )}
             </div>
 
-            <a href="./wallet/" className="wallet-pwa-link desktop-only">
-              <Smartphone size={14} aria-hidden="true" />
-              <span>Phone App ↗</span>
-            </a>
-
             <button
               type="button"
-              className="header-icon-btn mobile-only"
-              aria-label={mobileMenuOpen ? "Close developer menu" : "Open developer menu"}
+              className="header-icon-btn mobile-only mobile-menu-btn"
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((v) => !v)}
             >
@@ -357,84 +352,41 @@ export function Header({
             </button>
           </div>
         </div>
-
-        {/* Mobile Slide-down Drawer for Developer Tools & Phone App */}
-        {mobileMenuOpen && (
-          <div className="mobile-drawer" role="dialog" aria-label="More tools">
-            <div className="mobile-drawer-section">
-              <div className="mobile-drawer-heading">For developers</div>
-              <div className="mobile-drawer-grid">
-                {DEV_TABS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`mobile-drawer-item ${activeTab === item.id ? "active" : ""}`}
-                      onClick={() => selectTab(item.id)}
-                    >
-                      <Icon size={16} aria-hidden="true" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="mobile-drawer-footer">
-              <button
-                type="button"
-                className="mobile-drawer-item"
-                onClick={toggleTheme}
-              >
-                {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-                <span>{theme === "dark" ? "Light theme" : "Dark theme"}</span>
-              </button>
-              <a href="./wallet/" className="wallet-pwa-link">
-                <Smartphone size={15} aria-hidden="true" />
-                <span>Open Phone Wallet App ↗</span>
-              </a>
-            </div>
-          </div>
-        )}
       </header>
 
-      {/* Mobile Bottom Tab Bar */}
-      <nav className="mobile-bottom-nav mobile-only" aria-label="Mobile navigation">
-        <button
-          type="button"
-          className={`mobile-nav-item ${activeTab === "home" ? "active" : ""}`}
-          onClick={() => selectTab("home")}
-        >
-          <Home size={20} aria-hidden="true" />
-          <span>Home</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${activeTab === "stories" ? "active" : ""}`}
-          onClick={() => selectTab("stories")}
-        >
-          <Sparkles size={20} aria-hidden="true" />
-          <span>Try It</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${activeTab === "wallet" ? "active" : ""}`}
-          onClick={() => selectTab("wallet")}
-        >
-          <Wallet size={20} aria-hidden="true" />
-          <span>Wallet</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${activeTab === "activity" ? "active" : ""}`}
-          onClick={() => selectTab("activity")}
-        >
-          <Activity size={20} aria-hidden="true" />
-          <span>
-            Activity{ledgerCount > 0 ? ` (${ledgerCount})` : ""}
-          </span>
-        </button>
-      </nav>
+      {mobileMenuOpen && (
+        <div className="mobile-drawer" role="dialog" aria-label="Navigation menu">
+          <div className="mobile-drawer-section">
+            <div className="mobile-drawer-label">Navigate</div>
+            <button type="button" className={`mobile-nav-item ${activeTab === "home" ? "active" : ""}`} onClick={() => selectTab("home")}>Home</button>
+            <button type="button" className={`mobile-nav-item ${activeTab === "stories" ? "active" : ""}`} onClick={() => selectTab("stories")}>Try It</button>
+            <button type="button" className={`mobile-nav-item ${activeTab === "wallet" ? "active" : ""}`} onClick={() => selectTab("wallet")}>My Wallet</button>
+            <button type="button" className={`mobile-nav-item ${activeTab === "activity" ? "active" : ""}`} onClick={() => selectTab("activity")}>Activity</button>
+          </div>
+          <div className="mobile-drawer-section">
+            <div className="mobile-drawer-label">For developers</div>
+            {DEV_TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`mobile-nav-item ${activeTab === item.id ? "active" : ""}`}
+                onClick={() => selectTab(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="mobile-drawer-section mobile-drawer-footer">
+            <button type="button" className="mobile-nav-item" onClick={() => setMode(mode === "simple" ? "expert" : "simple")}>
+              {mode === "simple" ? "Switch to Expert mode" : "Switch to Simple mode"}
+            </button>
+            <button type="button" className="mobile-nav-item" onClick={toggleTheme}>
+              {theme === "dark" ? "Light theme" : "Dark theme"}
+            </button>
+            <a className="mobile-nav-item" href="./wallet/">Phone wallet app</a>
+          </div>
+        </div>
+      )}
     </>
   );
 }

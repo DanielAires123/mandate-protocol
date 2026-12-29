@@ -1,5 +1,16 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from "node:fs";
+import {
+  decodeMp1OrJson,
+  encodeMp1,
+  generateWalletAgentKey,
+  signWalletAgentRequest,
+  verifyWalletAgentRequest,
+  type AgentKeyFile,
+  type SignedWalletAgentRequest,
+  type WalletMandateSnapshot,
+} from "./agent.js";
+
 import { pathToFileURL } from "node:url";
 import {
   InMemoryMandateStore,
@@ -104,7 +115,7 @@ function splitCsv(val: string): string[] {
     .filter((s) => s.length > 0);
 }
 
-const HELP_TEXT = `Mandate Protocol v0.2.0 (Mandate Protocol v0.1.20 CLI compatible, zero runtime dependencies)
+const HELP_TEXT = `Mandate Protocol v0.7.0 (Mandate Protocol v0.1.20 CLI compatible, zero runtime dependencies)
 
 Usage:
   mandate <command> [options]
@@ -118,6 +129,9 @@ Commands:
   inspect        Inspect a Mandate, SubMandate, AgentRequest, Receipt, or Bundle JSON file
   describe       Translate a Mandate or SubMandate JSON file into plain English
   pairwise-sub   Derive a privacy-preserving pairwise Proof-of-Humanity subject DID
+  agent keygen   Generate a WebCrypto ECDSA P-256 agent keypair (for Mandate Wallet & Studio)
+  agent request  Sign a real mp1. agent request against a Wallet/Studio pass
+  verify-request Verify a signed mp1. agent request against an mp1. Wallet/Studio pass
 `;
 
 export async function runCli(argv: string[]): Promise<CliResult> {
@@ -446,6 +460,134 @@ export async function runCli(argv: string[]): Promise<CliResult> {
         return { exitCode: 0, stdout: JSON.stringify({ kind, description }, null, 2) + "\n", stderr: "" };
       }
       return { exitCode: 0, stdout: description + "\n", stderr: "" };
+    }
+
+
+    if (command === "agent") {
+      const sub = positional[0];
+      if (sub === "keygen") {
+        const keyFile = await generateWalletAgentKey();
+        const out = writeOrReturn(keyFile, strFlag(flags, "out"));
+        return { exitCode: 0, stdout: out + "\n", stderr: "" };
+      }
+
+      if (sub === "request") {
+        const passInput = reqFlag(flags, "pass");
+        const keyPath = reqFlag(flags, "key");
+        const action = reqFlag(flags, "action");
+        const target = reqFlag(flags, "target");
+        const currency = (strFlag(flags, "currency") ?? "EUR").toUpperCase();
+        const description = strFlag(flags, "description");
+        const format = (strFlag(flags, "format") ?? "mp1").toLowerCase();
+
+        const amountCentsRaw = strFlag(flags, "amount-cents");
+        const amountRaw = strFlag(flags, "amount");
+        let amountCents: number;
+        if (amountCentsRaw !== undefined) {
+          amountCents = Math.round(Number(amountCentsRaw));
+        } else if (amountRaw !== undefined) {
+          amountCents = Math.round(Number(amountRaw) * 100);
+        } else {
+          throw new Error("Missing required flag --amount (e.g. 65) or --amount-cents (e.g. 6500)");
+        }
+        if (!Number.isFinite(amountCents) || amountCents < 0) {
+          throw new Error("Invalid --amount value");
+        }
+
+        const passDoc = decodeMp1OrJson<Record<string, unknown>>(passInput);
+        let mandateId: string | undefined;
+        if (passDoc["kind"] === "mandate_snapshot" && passDoc["payload"] && typeof passDoc["payload"] === "object") {
+          mandateId = String((passDoc["payload"] as Record<string, unknown>)["mandate_id"] ?? "");
+        } else if (typeof passDoc["id"] === "string") {
+          // Compact QR mp1. token
+          mandateId = passDoc["id"];
+        } else if (passDoc["payload"] && typeof passDoc["payload"] === "object") {
+          const p = passDoc["payload"] as Record<string, unknown>;
+          mandateId = String(p["mandate_id"] ?? p["jti"] ?? "");
+        }
+        if (!mandateId) {
+          throw new Error("Could not extract mandate_id from --pass token/file");
+        }
+
+        const keyFile = readJsonFile<AgentKeyFile>(keyPath);
+        if (!keyFile.privateJwk || !keyFile.publicJwk) {
+          throw new Error(`Key file "${keyPath}" is not a valid ECDSA P-256 agent key (run "mandate agent keygen")`);
+        }
+
+        const signed = await signWalletAgentRequest({
+          mandateId,
+          action,
+          amountCents,
+          currency,
+          target,
+          description,
+          keyFile,
+        });
+
+        let outputText: string;
+        if (format === "json") {
+          outputText = JSON.stringify(signed, null, 2);
+        } else if (format === "mcp") {
+          outputText = JSON.stringify(
+            {
+              jsonrpc: "2.0",
+              method: "tools/call",
+              params: {
+                name: action,
+                arguments: { amount_cents: amountCents, currency, target },
+                _meta: {
+                  "mandate-protocol/request": signed,
+                  "mandate-protocol/token": encodeMp1(signed),
+                },
+              },
+            },
+            null,
+            2
+          );
+        } else {
+          outputText = encodeMp1(signed);
+        }
+
+        const outPath = strFlag(flags, "out");
+        if (outPath) {
+          writeFileSync(outPath, outputText + "\n", "utf8");
+        }
+        return { exitCode: 0, stdout: outputText + "\n", stderr: "" };
+      }
+
+      throw new Error(`Unknown agent subcommand "${sub ?? ""}". Use "mandate agent keygen" or "mandate agent request".`);
+    }
+
+    if (command === "verify-request") {
+      const passInput = reqFlag(flags, "pass");
+      const reqInput = reqFlag(flags, "request");
+      const spentCents = Number(strFlag(flags, "spent-cents") ?? "0");
+      const revoked = Boolean(flags["revoked"]);
+
+      const passSnapshot = decodeMp1OrJson<WalletMandateSnapshot>(passInput);
+      const rawReq = decodeMp1OrJson<Record<string, unknown>>(reqInput);
+      let reqDoc: SignedWalletAgentRequest;
+      if (rawReq["kind"] === "mandate_agent_request") {
+        reqDoc = rawReq as unknown as SignedWalletAgentRequest;
+      } else if (
+        rawReq["params"] &&
+        typeof rawReq["params"] === "object" &&
+        (rawReq["params"] as Record<string, unknown>)["_meta"]
+      ) {
+        const meta = (rawReq["params"] as Record<string, unknown>)["_meta"] as Record<string, unknown>;
+        reqDoc = meta["mandate-protocol/request"] as SignedWalletAgentRequest;
+      } else {
+        throw new Error("Could not parse signed agent request from --request");
+      }
+
+      const result = await verifyWalletAgentRequest({
+        passSnapshot,
+        request: reqDoc,
+        spentCents: Number.isFinite(spentCents) ? spentCents : 0,
+        revoked,
+      });
+      const out = JSON.stringify(result, null, 2) + "\n";
+      return { exitCode: result.decision === "DENY" ? 1 : 0, stdout: out, stderr: "" };
     }
 
     return { exitCode: 1, stdout: "", stderr: `Unknown command: "${command}". Run "mandate --help" for usage.\n` };

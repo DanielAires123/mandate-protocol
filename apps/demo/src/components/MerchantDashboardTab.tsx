@@ -293,36 +293,33 @@ export function MerchantDashboardTab({
       <div className="hero-strip">
         <div>
           <div className="hero-eyebrow">
-            Mandate Protocol v0.6.0 · Merchant &amp; MCP Server Operator View
+            Merchant & MCP operator view
           </div>
-          <h1>Merchant Dashboard</h1>
+          <h1>Merchant view</h1>
           <p>
-            Real-time view of incoming mandated AI requests, denial reasons, multi-currency spend,
-            kill-switch revocation webhooks, and verifiable execution receipts.
+            Requests, denials, and receipts.
           </p>
         </div>
-        <div className="merchant-source-pill">
+        <div className="merchant-source-label">
           <span className={`pulse-dot ${connectedUrl ? "" : ""}`} />
           <Store size={13} />
           <span>
             {connectedUrl
               ? `Verifier API (${sseConnected ? "SSE Live" : "Polling"})`
-              : "Local In-Browser Ledger"}
+              : "Local ledger"}
           </span>
         </div>
       </div>
 
-      {/* Connect to a Verifier API panel */}
+      {/* Verifier API panel */}
       <div className="card merchant-api-bar">
         <div className="merchant-api-row">
           <div className="merchant-api-label">
             <Globe size={15} color="var(--accent-cyan)" />
             <div>
-              <div style={{ fontWeight: 600, fontSize: 13 }}>Connect to a Verifier API</div>
-              <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
-                Reads <code className="mono">GET /v1/merchant/stats</code>,{" "}
-                <code className="mono">/v1/merchant/receipts</code> &amp; subscribes to{" "}
-                <code className="mono">/v1/merchant/events</code> (SSE). Falls back to local ledger automatically.
+              <div style={{ fontWeight: 600, fontSize: 13 }}>Verifier API</div>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                Live API or local ledger.
               </div>
             </div>
           </div>
@@ -346,7 +343,7 @@ export function MerchantDashboardTab({
               <button
                 type="button"
                 className="btn-primary"
-                style={{ width: "auto", padding: "8px 14px", fontSize: 12.5 }}
+                style={{ width: "auto", padding: "8px 14px", fontSize: 12 }}
                 onClick={connectToVerifierApi}
                 disabled={connecting}
               >
@@ -391,7 +388,7 @@ export function MerchantDashboardTab({
           ) : (
             <div className="merchant-currency-list">
               {Object.entries(stats.spendByCurrency).map(([curr, cents]) => (
-                <span key={curr} className="currency-chip mono">
+                <span key={curr} className="scope-plain-list">
                   {curr}: <strong>{formatMoney(cents, curr as CurrencyCode)}</strong>
                 </span>
               ))}
@@ -410,7 +407,7 @@ export function MerchantDashboardTab({
               <ShieldAlert size={15} color="var(--status-block-text)" />
               Denial-Reason Breakdown
             </div>
-            <span className="pill neutral">{stats.denied} total</span>
+            <span className="section-meta-count">{stats.denied} total</span>
           </div>
           {stats.denialList.length === 0 ? (
             <div className="empty-state" style={{ padding: "22px 12px" }}>
@@ -426,8 +423,8 @@ export function MerchantDashboardTab({
                 return (
                   <div key={item.reason} className="denial-bar-row">
                     <div className="denial-bar-meta">
-                      <span className="mono" style={{ fontSize: 11.5 }}>{item.reason}</span>
-                      <span className="mono" style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
+                      <span className="mono" style={{ fontSize: 12 }}>{item.reason}</span>
+                      <span className="mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         {item.count} ({pct}%)
                       </span>
                     </div>
@@ -451,7 +448,7 @@ export function MerchantDashboardTab({
               <Activity size={15} color="var(--accent-indigo-hover)" />
               Top Agents / Assistants
             </div>
-            <span className="pill neutral">{stats.topAgents.length} seen</span>
+            <span className="section-meta-count">{stats.topAgents.length} seen</span>
           </div>
           {stats.topAgents.length === 0 ? (
             <div className="empty-state" style={{ padding: "22px 12px" }}>
@@ -463,11 +460,11 @@ export function MerchantDashboardTab({
                 <div key={ag.name} className="merchant-agent-row">
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{ag.name}</div>
-                    <div className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                    <div className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       {ag.allowed} allowed · {ag.denied} denied
                     </div>
                   </div>
-                  <div className="mono" style={{ fontSize: 12.5, fontWeight: 600, color: "var(--status-allow-text)" }}>
+                  <div className="mono" style={{ fontSize: 12, fontWeight: 600, color: "var(--status-allow-text)" }}>
                     {formatMoney(ag.spendCents, "EUR")}
                   </div>
                 </div>
@@ -483,7 +480,7 @@ export function MerchantDashboardTab({
               <Webhook size={15} color="var(--status-warn-text)" />
               Kill-Switch Webhooks
             </div>
-            <span className="pill warn">{allWebhooks.length} received</span>
+            <span className="section-meta-count">{allWebhooks.length} received</span>
           </div>
           {allWebhooks.length === 0 ? (
             <div className="empty-state" style={{ padding: "22px 12px" }}>
@@ -495,17 +492,17 @@ export function MerchantDashboardTab({
               {allWebhooks.map((wh) => (
                 <div key={wh.id} className="merchant-webhook-item">
                   <div className="merchant-webhook-top">
-                    <span className="pill block" style={{ fontSize: 10.5 }}>
+                    <span className="pill block" style={{ fontSize: 12 }}>
                       Signed webhook received
                     </span>
-                    <span className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+                    <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       {new Date(wh.revoked_at).toLocaleTimeString()}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, marginTop: 4 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4 }}>
                     mandate.revoked · {wh.agent_name}
                   </div>
-                  <div className="mono" style={{ fontSize: 10.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                  <div className="mono" style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
                     {wh.mandate_id} · sig {wh.webhook_signature.slice(0, 18)}… ✓
                   </div>
                 </div>
@@ -522,12 +519,12 @@ export function MerchantDashboardTab({
             <Store size={15} color="var(--accent-cyan)" />
             Live Incoming Mandated Requests
           </div>
-          <div className="merchant-filter-pills">
+          <div className="merchant-filter-tabs">
             {(["ALL", "ALLOWED", "DENIED", "STEP_UP"] as FeedFilter[]).map((f) => (
               <button
                 key={f}
                 type="button"
-                className={`filter-pill ${filter === f ? "active" : ""}`}
+                className={`filter-tab ${filter === f ? "active" : ""}`}
                 onClick={() => setFilter(f)}
               >
                 {f === "ALL"
@@ -572,7 +569,7 @@ export function MerchantDashboardTab({
                       className="merchant-feed-row"
                       onClick={() => void openReceiptDrawer(entry)}
                     >
-                      <td className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                      <td className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
                         {new Date(p.verified_at).toLocaleTimeString()}
                       </td>
                       <td>
@@ -585,7 +582,7 @@ export function MerchantDashboardTab({
                         </span>
                       </td>
                       <td style={{ fontWeight: 500 }}>{p.agent_name}</td>
-                      <td className="mono" style={{ fontSize: 11.5 }}>{p.action_scope}</td>
+                      <td className="mono" style={{ fontSize: 12 }}>{p.action_scope}</td>
                       <td className="mono" style={{ fontSize: 12 }}>
                         {p.original_currency && p.original_amount_cents !== undefined ? (
                           <span>
@@ -598,12 +595,12 @@ export function MerchantDashboardTab({
                           formatMoney(p.amount_cents, p.currency)
                         )}
                       </td>
-                      <td className="mono" style={{ fontSize: 11.5 }}>{p.reason_code}</td>
+                      <td className="mono" style={{ fontSize: 12 }}>{p.reason_code}</td>
                       <td>
                         <button
                           type="button"
                           className="btn-ghost"
-                          style={{ padding: "4px 8px", fontSize: 11.5 }}
+                          style={{ padding: "4px 8px", fontSize: 12 }}
                           onClick={(e) => {
                             e.stopPropagation();
                             void openReceiptDrawer(entry);
@@ -633,10 +630,10 @@ export function MerchantDashboardTab({
           <div className="merchant-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="merchant-drawer-header">
               <div>
-                <div className="mono" style={{ fontSize: 11, color: "var(--accent-cyan)" }}>
+                <div className="mono" style={{ fontSize: 12, color: "var(--accent-cyan)" }}>
                   RECEIPT DETAIL &amp; HASH-CHAIN VERIFICATION
                 </div>
-                <div style={{ fontWeight: 700, fontSize: 16, marginTop: 2 }}>
+                <div style={{ fontWeight: 600, fontSize: 15, marginTop: 2 }}>
                   {selectedEntry.receipt.payload.receipt_id}
                 </div>
               </div>
@@ -660,7 +657,7 @@ export function MerchantDashboardTab({
                   <button
                     type="button"
                     className="btn-ghost"
-                    style={{ fontSize: 11.5, padding: "4px 8px" }}
+                    style={{ fontSize: 12, padding: "4px 8px" }}
                     onClick={() => void openReceiptDrawer(selectedEntry)}
                     disabled={reVerifying}
                   >
@@ -714,9 +711,9 @@ export function MerchantDashboardTab({
                       ) : (
                         <Clock size={13} color="var(--text-muted)" />
                       )}
-                      <span style={{ fontWeight: 600, fontSize: 12.5 }}>{step.label}</span>
+                      <span style={{ fontWeight: 600, fontSize: 12 }}>{step.label}</span>
                     </div>
-                    <div className="mono" style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
+                    <div className="mono" style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
                       {step.detail}
                     </div>
                   </div>

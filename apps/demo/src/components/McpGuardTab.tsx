@@ -124,7 +124,7 @@ export function McpGuardTab() {
           </button>
         </div>
         <div className="panel-body" style={{ padding: "14px 20px" }}>
-          <code className="mono" style={{ fontSize: 13, color: "#67e8f9" }}>
+          <code className="mono" style={{ fontSize: 13, color: "var(--accent)" }}>
             $ npm install @mandate-protocol/mcp-middleware
           </code>
         </div>
@@ -191,7 +191,7 @@ export function McpGuardTab() {
                   display: "flex",
                   gap: 8,
                   alignItems: "flex-start",
-                  fontSize: 12.5,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                 }}
               >

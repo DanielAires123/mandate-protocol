@@ -34,7 +34,7 @@ export interface VerifiedWebAuthnProof {
 
 export interface StoredPasskeyCredential {
   credentialId: string;
-  /** Base64url-encoded SubjectPublicKeyInfo (SPKI) ECDSA P-256 key (compatible with sdk-ts webauthn-rp.ts) */
+  /** Base64url-encoded SubjectPublicKeyInfo (SPKI) ECDSA P-256 key , compatible with sdk-ts webauthn-rp.ts */
   publicKeySpkiBase64Url: string;
   publicKeyJwk: JsonWebKey;
   keyThumbprint: string;
@@ -190,7 +190,7 @@ function decodeCborItem(bytes: Uint8Array, startOffset: number): CborDecodeResul
     return { value: arr, offset };
   }
   if (major === 5) {
-    // Map (preserve numeric and string keys via Map)
+    // Map , preserve numeric and string keys via Map
     const { length, offset: next } = readCborLength(bytes, offset, additional);
     offset = next;
     const map = new Map<unknown, unknown>();
@@ -203,7 +203,7 @@ function decodeCborItem(bytes: Uint8Array, startOffset: number): CborDecodeResul
     return { value: map, offset };
   }
   if (major === 6) {
-    // Semantic tag — skip tag number and decode tagged item
+    // Semantic tag, skip tag number and decode tagged item
     const { offset: next } = readCborLength(bytes, offset, additional);
     return decodeCborItem(bytes, next);
   }
@@ -298,7 +298,7 @@ export function derEcdsaToRaw(derBytes: Uint8Array): {
   }
 
   let offset = 1;
-  // Sequence length (short or long form)
+  // Sequence length , short or long form
   let seqLen = derBytes[offset++];
   if ((seqLen & 0x80) !== 0) {
     const lenBytes = seqLen & 0x7f;
@@ -326,7 +326,7 @@ export function derEcdsaToRaw(derBytes: Uint8Array): {
       throw new Error(`ECDSA P-256 integer exceeds 32 bytes (${trimmed.length})`);
     }
     const out = new Uint8Array(32);
-    out.set(trimmed, 32 - trimmed.length);
+    out.set, trimmed, 32 - trimmed.length;
     return out;
   };
 
@@ -631,7 +631,7 @@ export async function approveWithDevicePasskey(
     authData.signCount > previousSignCount;
   if (!signCountMonotonic) {
     throw new Error(
-      `Passkey signCount regression detected (got ${authData.signCount}, previous ${previousSignCount}) — possible cloned authenticator.`
+      `Passkey signCount regression detected (got ${authData.signCount}, previous ${previousSignCount}), possible cloned authenticator.`
     );
   }
 

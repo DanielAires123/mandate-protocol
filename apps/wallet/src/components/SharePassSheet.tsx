@@ -102,7 +102,7 @@ export function SharePassSheet({
         </div>
         <div className="qr-caption">
           <QrCode size={15} aria-hidden="true" />
-          <span>Safe to share — only carries the rules you approved</span>
+          <span>Safe to share, only carries the rules you approved</span>
         </div>
       </div>
 

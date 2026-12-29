@@ -3,6 +3,20 @@
 All notable changes to Mandate Protocol and Mandate Studio are documented here.
 The wire protocol version stays `"0.1"` across the 0.1.x, 0.2.0, 0.3.0, 0.4.0, 0.5.0, and 0.6.0 releases; the release numbers are milestones.
 
+## [0.7.0] - 2026-12-29
+
+### Real vs Practice Split & Live Agent Verification
+- **Strict Real vs Practice spaces:** Separated real user data from scripted examples across both Mandate Studio (`apps/demo`) and Mandate Wallet (`apps/wallet`). Real spaces start empty with zero pre-filled sample passes; Practice screens show a calm top bar and dashed outline seal.
+- **Provenance labels:** Every pass, approval, and verification result states its exact origin (passkey-signed, local device key, live cryptographic check, or scripted example).
+- **Live external verification:** Added **Check a real request** (`VerifyRealTool` in Wallet and `StudioVerifyRealPanel` in Studio) to verify real signed `mp1.` agent requests and receipts locally.
+- **CLI agent commands (`@mandate-protocol/cli`):** Added `mandate agent keygen`, `mandate agent request`, and `mandate verify-request`, plus `docs/REAL_AGENT_QUICKSTART.md`.
+- **Wallet → Studio sync:** Added same-origin read-only IndexedDB sync so Mandate Studio displays real passes created in Mandate Wallet.
+
+### Seal & Paper Redesign & Repeatable Slop Checker
+- **Seal identity:** Introduced a custom notched SVG seal mark (`SealMark`) with intact, verified, broken, and dashed Practice variants, plus a one-shot 280ms stamp animation respecting `prefers-reduced-motion`.
+- **Typography & palette:** Bundled self-hosted **Fraunces** 600 (SIL OFL 1.1) for headings and tabular currency figures alongside system UI sans-serif, warm archival paper/charcoal neutrals, deep treasury ink-green accent (`#165B44` light / `#2D9A72` dark), and printed-ticket pass cards with paper grain and perforated tear edges.
+- **Slop checker (`tools/slop-check/`):** Added a zero-dependency headless Chrome + source-scan auditor covering 35 visual and copy metrics across 20 screens, improving the score from **450.5** (9/35) to **0.0** (**35/35 passing**).
+
 ## [0.6.0] - 2026-12-29
 
 Mandate Protocol & Mandate Studio **v0.6.0** — a plain-language UX/UI redesign of Mandate Studio and Mandate Wallet, so that people outside cybersecurity and software development can understand what the product does, while every technical detail stays one tap away. Wire protocol version stays `"0.1"`; all 17 v0.1 test vectors remain unchanged and passing.

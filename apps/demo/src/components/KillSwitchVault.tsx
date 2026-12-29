@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Power, Clock, KeyRound, Fingerprint, ShieldCheck, ShieldAlert } from "lucide-react";
+import { Fingerprint, Power } from "lucide-react";
 import type { AuditLogEntry, MandateStatus, SignedMandate } from "../types/mandate";
 import { formatEur } from "../crypto/mandateCrypto";
 import { formatRecurringResetCountdown } from "../utils/budgetFx";
@@ -43,9 +43,9 @@ export function KillSwitchVault({
     <section className="panel vault-section" aria-labelledby="step3-title">
       <div className="panel-header">
         <div className="panel-title-group">
-          <span className="step-badge">STEP 3</span>
+          <span className="step-kicker">STEP 3</span>
           <h2 id="step3-title" className="panel-title">
-            Human Kill-Switch Vault &amp; Cryptographic Audit Log
+            Kill-switch vault and audit log
           </h2>
         </div>
         <span className="mono tabular" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
@@ -75,11 +75,11 @@ export function KillSwitchVault({
                 >
                   <div className="mandate-card-head">
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 14.5 }}>{m.payload.agent_name}</div>
+                      <div style={{ fontWeight: 600, fontSize: 15 }}>{m.payload.agent_name}</div>
                       <div
                         className="mono"
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--text-muted)",
                           display: "inline-flex",
                           alignItems: "center",
@@ -93,7 +93,7 @@ export function KillSwitchVault({
                           </>
                         ) : (
                           <>
-                            <KeyRound size={12} color="var(--accent-cyan)" /> ECDSA P-256
+                             ECDSA P-256
                           </>
                         )}
                       </div>
@@ -112,19 +112,13 @@ export function KillSwitchVault({
                   </div>
 
                   {m.payload.recurring_budget && (
-                    <div className="recurring-mini-badge mono">
+                    <div className="recurring-meta mono">
                       ↻ {formatRecurringResetCountdown(m.payload.recurring_budget.next_reset_at, nowMs)} ·{" "}
                       {m.payload.recurring_budget.reset_label}
                     </div>
                   )}
 
-                  <div className="scope-pills">
-                    {m.payload.scopes.map((sc) => (
-                      <span key={sc} className="scope-pill">
-                        {sc}
-                      </span>
-                    ))}
-                  </div>
+                  <div className="scope-plain-list">{m.payload.scopes.join(", ")}</div>
 
                   <div>
                     <div
@@ -156,7 +150,7 @@ export function KillSwitchVault({
                         gap: 6,
                       }}
                     >
-                      <Clock size={13} />
+                      
                       {status === "REVOKED"
                         ? `Revoked ${new Date(m.runtime.revoked_at!).toLocaleTimeString()}`
                         : status === "EXPIRED"
@@ -181,8 +175,8 @@ export function KillSwitchVault({
         )}
 
         <div>
-          <h3 style={{ margin: "4px 0 10px", fontSize: 13.5, fontWeight: 600 }}>
-            Chronological Audit Log
+          <h3 style={{ margin: "4px 0 10px", fontSize: 13, fontWeight: 600 }}>
+            Audit log
           </h3>
           {auditLog.length === 0 ? (
             <div className="empty-state" style={{ padding: 20 }}>
@@ -209,13 +203,13 @@ export function KillSwitchVault({
                       </td>
                       <td className="mono">{entry.agent_name}</td>
                       <td>
-                        <span className="mono" style={{ color: "#c7d2fe" }}>
+                        <span className="mono" style={{ color: "var(--text-primary)" }}>
                           {entry.action_scope}
                         </span>
                         {entry.simulated_tamper && (
                           <span
                             className="mono"
-                            style={{ marginLeft: 6, fontSize: 10.5, color: "var(--status-warn-text)" }}
+                            style={{ marginLeft: 6, fontSize: 12, color: "var(--status-warn-text)" }}
                           >
                             [TAMPERED]
                           </span>
@@ -223,7 +217,7 @@ export function KillSwitchVault({
                         {entry.simulated_replay && (
                           <span
                             className="mono"
-                            style={{ marginLeft: 6, fontSize: 10.5, color: "var(--status-warn-text)" }}
+                            style={{ marginLeft: 6, fontSize: 12, color: "var(--status-warn-text)" }}
                           >
                             [REPLAY]
                           </span>
@@ -236,11 +230,7 @@ export function KillSwitchVault({
                             entry.decision === "ALLOWED" ? "active" : "revoked"
                           }`}
                         >
-                          {entry.decision === "ALLOWED" ? (
-                            <ShieldCheck size={12} />
-                          ) : (
-                            <ShieldAlert size={12} />
-                          )}
+                          
                           {entry.decision}
                           {entry.reason_code !== "OK" ? ` · ${entry.reason_code}` : ""}
                         </span>

@@ -10,15 +10,17 @@ import {
 import { verifyReceiptChain, type ChainVerificationResult } from "../lib/crypto";
 import { formatMoneyExact } from "../lib/describe";
 import { triggerHaptic } from "../lib/haptics";
-import type { ReceiptEntry } from "../lib/types";
+import type { DataSpace, ReceiptEntry } from "../lib/types";
+import { ProvenanceBadge } from "./ProvenanceBadge";
 import { GlossaryPopover } from "./GlossaryPopover";
 
 interface ActivityTabProps {
   receipts: ReceiptEntry[];
+  dataSpace: DataSpace;
   showTechByDefault: boolean;
 }
 
-export function ActivityTab({ receipts, showTechByDefault }: ActivityTabProps) {
+export function ActivityTab({ receipts, dataSpace, showTechByDefault }: ActivityTabProps) {
   const [verification, setVerification] = useState<ChainVerificationResult | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -99,10 +101,9 @@ export function ActivityTab({ receipts, showTechByDefault }: ActivityTabProps) {
           <div className="empty-icon" aria-hidden="true">
             <ShieldCheck size={26} />
           </div>
-          <h3>No activity yet</h3>
+          <h3>{dataSpace === "real" ? "No real activity yet" : "No practice activity yet"}</h3>
           <p>
-            Every approved purchase, blocked scam, and stopped pass is saved here in a
-            tamper-proof history you can check anytime.
+            {dataSpace === "real" ? "Only your real pass actions and live-verified AI agent requests appear here, never scripted examples." : "Try a scripted example in Practice Requests to see how tamper-proof receipts work."}
           </p>
         </div>
       ) : (
@@ -141,6 +142,12 @@ export function ActivityTab({ receipts, showTechByDefault }: ActivityTabProps) {
                     </div>
                     <div className="receipt-detail">{r.detail}</div>
                     <div className="receipt-meta">
+                      {r.data_space === "practice" && (
+                        <span className="practice-item-chip">Practice</span>
+                      )}
+                      {r.provenance && (
+                        <ProvenanceBadge provenance={r.provenance} showTech={isOpen || showTechByDefault} compact />
+                      )}
                       <span
                         className={`receipt-verdict-pill ${
                           r.decision === "ALLOW" ? "pill-ok" : "pill-deny"

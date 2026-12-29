@@ -1,20 +1,19 @@
 import { useState } from "react";
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   FileCheck2,
-  Receipt,
-  ShieldCheck,
   Sparkles,
   XCircle,
 } from "lucide-react";
 import { formatEur } from "../crypto/mandateCrypto";
 import { friendlyReasonLabel, friendlyScopeLabel } from "../utils/describeMandate";
 import { Explain } from "./Explain";
+import { SealMark, SealTicketIllustration } from "./SealMark";
 import { useUx } from "../context/UxContext";
+import { ProvenanceBadge } from "./ProvenanceBadge";
 import type {
   ChainVerificationResult,
   HashChainLedgerEntry,
@@ -33,7 +32,7 @@ export function ActivityTab({
   onStartStory,
   onOpenForensicLedger,
 }: ActivityTabProps) {
-  const { mode } = useUx();
+  const { mode, dataSpace } = useUx();
   const [filter, setFilter] = useState<"all" | "allowed" | "blocked">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -72,24 +71,20 @@ export function ActivityTab({
 
       {/* Integrity Banner */}
       <div
-        className={`ux-integrity-banner ${chainStatus.valid ? "valid" : "broken"}`}
+        className={`ux-integrity-strip ${chainStatus.valid ? "valid" : "broken"}`}
         role="status"
         aria-live="polite"
       >
-        {chainStatus.valid ? (
-          <ShieldCheck size={22} aria-hidden="true" />
-        ) : (
-          <AlertTriangle size={22} aria-hidden="true" />
-        )}
+        <SealMark variant={chainStatus.valid ? "verified" : "broken"} size={20} />
         <div>
           <strong>
             {chainStatus.valid
-              ? "All receipts verified — nothing has been altered"
+              ? "All receipts verified, nothing has been altered"
               : "Warning: A receipt in this history was tampered with"}
           </strong>
           <p>
             {ledger.length === 0
-              ? "No activity yet. Try a story or use My Wallet to create your first receipt."
+              ? (dataSpace === "real" ? "No real activity yet. Create a real pass or verify a real AI agent request, scripted Practice examples never appear here." : "No practice activity yet. Try a scripted story to generate example receipts.")
               : `${ledger.length} sealed ${ledger.length === 1 ? "receipt" : "receipts"} (${allowedCount} approved, ${blockedCount} blocked).`}
           </p>
         </div>
@@ -125,13 +120,10 @@ export function ActivityTab({
       {/* Empty State */}
       {ledger.length === 0 ? (
         <div className="ux-empty-card">
-          <div className="ux-empty-icon" aria-hidden="true">
-            <Receipt size={28} />
-          </div>
-          <h2>No AI activity yet</h2>
+          <SealTicketIllustration variant={dataSpace === "practice" ? "practice" : "empty"} />
+          <h2>No receipts yet</h2>
           <p>
-            Run one of the 30-second interactive stories to see approved actions and blocked scams
-            appear here with verifiable receipts.
+            Your assistants have not presented a pass yet. Run a short scenario or verify a real request to see signed receipts land here.
           </p>
           <button type="button" className="ux-btn-primary" onClick={onStartStory}>
             <Sparkles size={16} aria-hidden="true" />
@@ -152,6 +144,12 @@ export function ActivityTab({
                 key={p.receipt_id}
                 className={`ux-receipt-card ${isAllowed ? "allowed" : "blocked"}`}
               >
+                {(entry.dataSpace === "practice" || entry.provenance) && (
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+                    {entry.dataSpace === "practice" && <span className="studio-practice-chip">Practice · Example</span>}
+                    {entry.provenance && <ProvenanceBadge provenance={entry.provenance} compact />}
+                  </div>
+                )}
                 <div className="ux-receipt-main">
                   <div className={`ux-receipt-status-icon ${isAllowed ? "allowed" : "blocked"}`}>
                     {isAllowed ? (

@@ -3,22 +3,11 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
-  EyeOff,
   Fingerprint,
   Lock,
-  Plane,
-  Plus,
   RefreshCw,
   ShieldAlert,
-  ShieldCheck,
-  ShoppingBag,
-  Sparkles,
-  BookOpen,
   X,
-  Zap,
-  CalendarClock,
-  Globe,
   KeyRound,
   AlertTriangle,
 } from "lucide-react";
@@ -36,6 +25,10 @@ import {
 import { describeMandateFriendly, describeMandatePlainEnglish } from "../utils/describeMandate";
 import { Explain } from "./Explain";
 import { useUx } from "../context/UxContext";
+import { ProvenanceBadge } from "./ProvenanceBadge";
+import { SealMark, SealTicketIllustration } from "./SealMark";
+import { StudioVerifyRealPanel } from "./StudioVerifyRealPanel";
+import type { StudioLiveVerifyResult, WalletPwaPass } from "../utils/walletIdbBridge";
 import {
   convertCurrencyConservative,
   formatMoney,
@@ -95,6 +88,9 @@ interface WalletViewTabProps {
     source: LedgerSource,
     wirePacket: LiveWirePacket
   ) => void;
+  walletPwaPasses?: WalletPwaPass[];
+  onRefreshWalletSync?: () => void;
+  onVerifiedRealResult?: (result: StudioLiveVerifyResult) => void;
 }
 
 interface WalletPreset {
@@ -320,8 +316,11 @@ export function WalletViewTab({
   onRecordReceipt,
   devicePasskey,
   onDevicePasskeyChange,
+  walletPwaPasses = [],
+  onRefreshWalletSync,
+  onVerifiedRealResult,
 }: WalletViewTabProps) {
-  const { mode } = useUx();
+  const { mode, dataSpace, requestDataSpace } = useUx();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [issuingPresetId, setIssuingPresetId] = useState<string | null>(null);
   const [showTechProof, setShowTechProof] = useState(false);
@@ -339,8 +338,9 @@ export function WalletViewTab({
     return () => window.clearInterval(id);
   }, []);
 
-  // Auto-issue a starter Travel AI pass when Wallet View opens with zero passes
+  // ONLY auto-issue a starter example pass in Practice space. NEVER in Real space!
   useEffect(() => {
+    if (dataSpace !== "practice") return;
     if (autoIssuedRef.current || !humanKey || mandates.length > 0) return;
     autoIssuedRef.current = true;
     const starter = WALLET_PRESETS[0];
@@ -354,7 +354,7 @@ export function WalletViewTab({
       authMethod: "ecdsa-p256-local",
       passkey: null,
     }).finally(() => setIssuingPresetId(null));
-  }, [humanKey, mandates.length, onIssueMandate]);
+  }, [dataSpace, humanKey, mandates.length, onIssueMandate]);
 
   const activeMandate = useMemo(
     () => mandates.find((m) => m.payload.mandate_id === selectedMandateId) ?? mandates[0] ?? null,
@@ -456,7 +456,7 @@ export function WalletViewTab({
     onRecordReceipt(receipt, "wallet", wire);
   };
 
-  // Simulation 1: AI wants to book a €65 Madrid flight (opens Apple Pay / Face ID approval sheet)
+  // Simulation 1: AI wants to book a €65 Madrid flight , opens Apple Pay / Face ID approval sheet
   const handleTriggerFlightRequest = () => {
     if (!activeMandate) return;
     setToast(null);
@@ -496,7 +496,7 @@ export function WalletViewTab({
     });
   };
 
-  // Simulation 2: AI got tricked by a scam (€9,999 transfer) — immediate automatic block
+  // Simulation 2: AI got tricked by a scam (€9,999 transfer), immediate automatic block
   const handleTriggerScamAttack = async () => {
     if (!activeMandate || !verifierKey) return;
     setApprovalSheet(null);
@@ -537,13 +537,13 @@ export function WalletViewTab({
 
     setToast({
       tone: "block",
-      title: "Blocked automatically — Scam stopped",
+      title: "Blocked automatically. Scam stopped",
       detail,
       amountCents: 0,
     });
   };
 
-  // Simulation 3: AI asks to spend €110 (triggers real Face ID Step-Up challenge)
+  // Simulation 3: AI asks to spend €110 , triggers real Face ID Step-Up challenge
   const handleTriggerStepUpRequest = async () => {
     if (!activeMandate || !verifierKey) return;
     setToast(null);
@@ -585,7 +585,7 @@ export function WalletViewTab({
       return;
     }
 
-    // Otherwise (e.g. Frozen pass, Read-Only €0 pass, or Shopping €80 pass) record and display outcome
+    // Otherwise , e.g. Frozen pass, Read-Only €0 pass, or Shopping €80 pass record and display outcome
     recordOutcome(
       activeMandate,
       request,
@@ -608,7 +608,7 @@ export function WalletViewTab({
     });
   };
 
-  // Approve button inside the Apple Pay / Face ID sheet (Real WebAuthn Passkey OR Simulated fallback)
+  // Approve button inside the Apple Pay / Face ID sheet . Real WebAuthn Passkey OR Simulated fallback
   const handleConfirmSheetApproval = async (mode: "passkey" | "simulated") => {
     if (!approvalSheet || !humanKey || !verifierKey || sheetBusy) return;
     setSheetBusy(true);
@@ -653,7 +653,7 @@ export function WalletViewTab({
       const approvalModeLabel =
         mode === "passkey" && webauthnProof
           ? `Device Passkey (signCount ${webauthnProof.signCount})`
-          : "Simulated (no passkey on this device)";
+          : "Simulated , no passkey on this device";
 
       if (approvalSheet.mode === "step-up") {
         const approval = await signStepUpChallenge(approvalSheet.challenge, humanKey, {
@@ -705,7 +705,7 @@ export function WalletViewTab({
         return;
       }
 
-      // Standard incoming request sheet (EUR or cross-currency USD)
+      // Standard incoming request sheet . EUR or cross-currency USD
       const request = await buildSignedAgentAction({
         mandate: latestMandate,
         actionScope: approvalSheet.actionScope,
@@ -818,15 +818,12 @@ export function WalletViewTab({
     <section className="wallet-shell">
       <div className="wallet-hero">
         <div>
-          <div className="wallet-kicker">
-            <Sparkles size={13} />
-            <span>Everyday Mode · Digital Power of Attorney</span>
-          </div>
-          <h1 className="wallet-title">Your AI Assistant Wallet</h1>
+          
+          <h1 className="wallet-title">
+            {dataSpace === "real" ? "Your AI assistant wallet" : "Practice wallet"}
+          </h1>
           <p className="wallet-subtitle">
-            Give your AI assistants temporary <Explain term="permission-pass">permission passes</Explain> — like Apple Pay with an
-            instant <Explain term="kill-switch">emergency stop</Explain>. Zero tracking across stores, and every action leaves a tamper-proof
-            receipt.
+            Stamp temporary <Explain term="permission-pass">passes</Explain> with a one-tap <Explain term="kill-switch">stop</Explain> and signed receipts.
           </p>
         </div>
       </div>
@@ -836,6 +833,89 @@ export function WalletViewTab({
         onPasskeyChange={onDevicePasskeyChange}
         compact
       />
+
+      {dataSpace === "real" && (
+        <div className="studio-real-wallet-block">
+          <StudioVerifyRealPanel
+            realMandates={mandates}
+            walletPasses={walletPwaPasses}
+            onVerifiedResult={(res) => onVerifiedRealResult?.(res)}
+          />
+
+          <div className="card studio-wallet-sync-card">
+            <div className="studio-wallet-sync-head">
+              <div>
+                <h3>Mandate Wallet passes on this device ({walletPwaPasses.length})</h3>
+                <p className="muted-copy">
+                  Synced read-only from Mandate Wallet on this device.
+                </p>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {onRefreshWalletSync && (
+                  <button type="button" className="btn-secondary btn-sm" onClick={onRefreshWalletSync}>
+                    Refresh from Wallet
+                  </button>
+                )}
+                <a href="./wallet/" className="btn-secondary btn-sm">
+                  Open Mandate Wallet
+                </a>
+              </div>
+            </div>
+            {walletPwaPasses.length === 0 ? (
+              <p className="muted-copy" style={{ marginTop: 8 }}>
+                No synced passes yet. Create one in Mandate Wallet or below.
+              </p>
+            ) : (
+              <div className="studio-synced-pass-grid">
+                {walletPwaPasses.map((wp) => {
+                  const left = Math.max(0, wp.payload.max_spend_cents - wp.spent_cents);
+                  return (
+                    <div key={wp.id} className="studio-synced-pass-item">
+                      <div className="studio-synced-pass-top">
+                        <strong>{wp.payload.agent_name}</strong>
+                        <span className="section-meta-count">From Mandate Wallet</span>
+                      </div>
+                      <div className="studio-synced-pass-meta">
+                        <span>
+                          {(left / 100).toFixed(2)} {wp.payload.currency} left of{" "}
+                          {(wp.payload.max_spend_cents / 100).toFixed(2)} {wp.payload.currency}
+                        </span>
+                        <span>{wp.frozen ? "Stopped" : "Active"}</span>
+                      </div>
+                      <div className="mono" style={{ fontSize: 12, opacity: 0.75, marginTop: 4 }}>
+                        {wp.id} · Agent key {wp.payload.agent_key_thumbprint}
+                      </div>
+                      {wp.provenance && (
+                        <div style={{ marginTop: 6 }}>
+                          <ProvenanceBadge provenance={wp.provenance} compact />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {mandates.length === 0 && walletPwaPasses.length === 0 && (
+            <div className="card studio-honest-empty">
+              <SealTicketIllustration variant="empty" />
+              <h3>No passes yet</h3>
+              <p className="muted-copy">
+                Your assistants are waiting for permission. Create a real pass below, or switch to{" "}
+                <button
+                  type="button"
+                  className="studio-inline-link"
+                  onClick={() => requestDataSpace("practice")}
+                >
+                  Practice
+                </button>{" "}
+                to try examples.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {toast && (
         <div className={`wallet-toast ${toast.tone}`} role="status">
@@ -894,20 +974,12 @@ export function WalletViewTab({
 
           {/* Tactile AI Permission Pass Card */}
           {activeMandate ? (
-            <div className={`ai-pass-card theme-${passTheme} status-${statusKind}`}>
+            <div className={`ai-pass-card theme-${passTheme} status-${statusKind} ${dataSpace === "practice" ? "is-practice" : ""}`}>
               <div className="ai-pass-sheen" aria-hidden="true" />
 
               <div className="ai-pass-top">
                 <div className="ai-pass-identity">
-                  <div className="ai-pass-icon" aria-hidden="true">
-                    {passTheme === "travel" ? (
-                      <Plane size={18} />
-                    ) : passTheme === "shopping" ? (
-                      <ShoppingBag size={18} />
-                    ) : (
-                      <BookOpen size={18} />
-                    )}
-                  </div>
+                  <SealMark variant={dataSpace === "practice" ? "practice" : statusKind === "frozen" ? "broken" : "intact"} size={28} stamp={statusKind === "active"} />
                   <div>
                     <div className="ai-pass-eyebrow">AI Permission Pass</div>
                     <div className="ai-pass-name">{activeMandate.payload.agent_name}</div>
@@ -919,7 +991,7 @@ export function WalletViewTab({
                   {statusKind === "active"
                     ? "Active"
                     : statusKind === "frozen"
-                    ? "Frozen — Kill-Switch On"
+                    ? "Frozen. Kill-Switch On"
                     : "Expired"}
                 </span>
               </div>
@@ -943,12 +1015,13 @@ export function WalletViewTab({
                 </div>
               </div>
 
+              <div className="ticket-perforation" aria-hidden="true" />
               <p className="ai-pass-plain-english">{plainEnglishSummary}</p>
 
               <div className="ai-pass-meta-row">
                 {activeMandate.payload.recurring_budget ? (
-                  <span className="ai-pass-pill recurring">
-                    <CalendarClock size={12} />
+                  <span className="pass-meta-item">
+                    
                     <span className="tabular">
                       {formatRecurringResetCountdown(
                         activeMandate.payload.recurring_budget.next_reset_at,
@@ -958,13 +1031,13 @@ export function WalletViewTab({
                     </span>
                   </span>
                 ) : (
-                  <span className="ai-pass-pill">
-                    <Clock size={12} />
+                  <span className="pass-meta-item">
+                    
                     <span className="tabular">{countdown.label}</span>
                   </span>
                 )}
                 <span className="ai-pass-pill privacy">
-                  <EyeOff size={12} />
+                  
                   <span>Anonymous to stores · Zero cross-site tracking</span>
                 </span>
               </div>
@@ -1026,21 +1099,21 @@ export function WalletViewTab({
             </div>
           ) : (
             <div className="ai-pass-card ai-pass-loading">
-              <Sparkles size={18} />
+              
               <span>Preparing your AI Permission Pass…</span>
             </div>
           )}
 
-          {/* Create New Pass Quick-Switch Presets */}
+          {/* Create a pass Quick-Switch Presets */}
           <div className="wallet-section-card">
             <div className="wallet-section-head">
               <div>
-                <h3>Create New Pass</h3>
-                <p>Sign a real permission pass in one tap — switch anytime.</p>
+                <h3>New pass</h3>
+                
               </div>
-              <Plus size={16} className="muted-icon" />
+              
             </div>
-            <div className="wallet-preset-row">
+            <details><summary className="field-label" style={{ cursor: "pointer", marginBottom: 8 }}><span>Quick pass presets</span></summary><div className="wallet-preset-row">
               {WALLET_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
@@ -1055,17 +1128,17 @@ export function WalletViewTab({
                   <span className="wallet-preset-sub">{preset.badge}</span>
                 </button>
               ))}
-            </div>
+            </div></details>
           </div>
 
           {/* 3 Everyday Interactive Simulation Triggers */}
           <div className="wallet-section-card">
             <div className="wallet-section-head">
               <div>
-                <h3>Try Everyday AI Scenarios</h3>
-                <p>See what happens when your AI tries to buy, gets tricked, or needs Face ID.</p>
+                <h3>Scenarios</h3>
+                
               </div>
-              <Zap size={16} className="muted-icon" />
+              
             </div>
 
             <div className="wallet-sim-list">
@@ -1075,12 +1148,10 @@ export function WalletViewTab({
                 disabled={!activeMandate || !verifierKey}
                 onClick={handleTriggerFlightRequest}
               >
-                <div className="wallet-sim-icon allow">
-                  <Plane size={16} />
-                </div>
+                
                 <div className="wallet-sim-copy">
-                  <strong>Simulate: AI wants to book a €65 Madrid flight</strong>
-                  <span>Opens the Face ID approval sheet · Within your €150 limit</span>
+                  <strong>Book €65 Madrid flight</strong>
+                  <span>Within limit</span>
                 </div>
               </button>
 
@@ -1090,12 +1161,10 @@ export function WalletViewTab({
                 disabled={!activeMandate || !verifierKey}
                 onClick={handleTriggerUsdPurchase}
               >
-                <div className="wallet-sim-icon allow">
-                  <Globe size={16} />
-                </div>
+                
                 <div className="wallet-sim-copy">
-                  <strong>Simulate: AI wants to buy a $65.00 USD software license</strong>
-                  <span>Converted at demo FX rate (rounded up in your favour) against your € pass</span>
+                  <strong>Buy $65 USD software</strong>
+                  <span>FX to EUR</span>
                 </div>
               </button>
 
@@ -1105,11 +1174,9 @@ export function WalletViewTab({
                 disabled={!activeMandate || !verifierKey}
                 onClick={handleTriggerScamAttack}
               >
-                <div className="wallet-sim-icon block">
-                  <ShieldAlert size={16} />
-                </div>
+                
                 <div className="wallet-sim-copy">
-                  <strong>Simulate: AI got tricked by a scam (€9,999 transfer)</strong>
+                  <strong>€9,999 scam attempt</strong>
                   <span>Watch your pass block it automatically with €0.00 spent</span>
                 </div>
               </button>
@@ -1120,11 +1187,9 @@ export function WalletViewTab({
                 disabled={!activeMandate || !verifierKey}
                 onClick={handleTriggerStepUpRequest}
               >
-                <div className="wallet-sim-icon warn">
-                  <Fingerprint size={16} />
-                </div>
+                
                 <div className="wallet-sim-copy">
-                  <strong>Simulate: AI asks to spend €110 (Triggers Face ID Step-Up)</strong>
+                  <strong>Simulate: AI asks to spend €110 . Triggers Face ID Step-Up</strong>
                   <span>Above your €75 threshold · Requires one-time Passkey confirmation</span>
                 </div>
               </button>
@@ -1132,13 +1197,13 @@ export function WalletViewTab({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Plain-English Activity & Receipts Feed */}
+        {/* RIGHT COLUMN: Plain-English Activity and receipts Feed */}
         <div className="wallet-right">
           <div className="wallet-feed-card">
             <div className="wallet-feed-head">
               <div>
-                <h2>Activity &amp; Receipts</h2>
-                <p>Live tamper-proof record of everything your AI assistants tried to do.</p>
+                <h2>Activity</h2>
+                <p>Signed receipts.</p>
               </div>
               <span className="wallet-feed-count tabular">
                 {ledger.length} {ledger.length === 1 ? "receipt" : "receipts"}
@@ -1147,13 +1212,10 @@ export function WalletViewTab({
 
             {reversedLedger.length === 0 ? (
               <div className="wallet-feed-empty">
-                <div className="wallet-feed-empty-icon">
-                  <ShieldCheck size={24} />
-                </div>
-                <strong>No AI activity yet</strong>
+                <SealTicketIllustration variant={dataSpace === "practice" ? "practice" : "empty"} />
+                <strong>No receipts yet</strong>
                 <p>
-                  Try one of the everyday scenarios on the left — every approval or automatic block
-                  will appear here with its signed receipt.
+                  Run a scenario to see receipts.
                 </p>
               </div>
             ) : (
@@ -1313,7 +1375,7 @@ export function WalletViewTab({
                       )} Passkey Step-Up threshold. Approving unlocks this single purchase only.`
                     : `Within your ${formatEur(
                         approvalSheet.mandate.payload.max_spend_cents
-                      )} limit — verify with your device Passkey (WebAuthn) or use the simulated fallback.`}
+                      )} limit, verify with your device Passkey (WebAuthn) or use the simulated fallback.`}
                 </p>
 
                 <div className="wallet-sheet-summary">
@@ -1349,7 +1411,7 @@ export function WalletViewTab({
                   <div className="passkey-error-banner" style={{ marginBottom: 10 }}>
                     <AlertTriangle size={14} style={{ flexShrink: 0 }} />
                     <span>
-                      {sheetError} — you can retry or use Simulated (no passkey on this device).
+                      {sheetError}, you can retry or use Simulated , no passkey on this device.
                     </span>
                   </div>
                 )}
@@ -1377,7 +1439,7 @@ export function WalletViewTab({
                     onClick={() => void handleConfirmSheetApproval("simulated")}
                   >
                     <KeyRound size={15} />
-                    Simulated (no passkey on this device)
+                    Simulated without a device passkey
                   </button>
                   <button
                     type="button"

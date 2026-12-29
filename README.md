@@ -1,4 +1,4 @@
-# Mandate Protocol & Mandate Studio v0.6.0
+# Mandate Protocol & Mandate Studio v0.7.0
 
 **Passkey-signed, revocable, attenuable permissions for AI agents.**
 
@@ -6,9 +6,9 @@
 
 **Live Demos:** [Mandate Studio](https://danielaires123.github.io/mandate-protocol/) · [Mandate Wallet (Phone PWA)](https://danielaires123.github.io/mandate-protocol/wallet/)
 
-[Specification](./spec/PROTOCOL_v0.1.md) · [Formal Model (TLA+)](./spec/formal/README.md) · [Architecture](./docs/ARCHITECTURE.md) · [Security Policy](./SECURITY.md) · [Publishing](./docs/PUBLISHING.md) · [Changelog](./CHANGELOG.md)
+[Connect a real AI agent](./docs/REAL_AGENT_QUICKSTART.md) · [Specification](./spec/PROTOCOL_v0.1.md) · [Formal Model (TLA+)](./spec/formal/README.md) · [Architecture](./docs/ARCHITECTURE.md) · [Security Policy](./SECURITY.md) · [Publishing](./docs/PUBLISHING.md) · [Changelog](./CHANGELOG.md)
 
-## For everyone (new in v0.6.0)
+## For everyone
 
 **v0.6.0 is a plain-language redesign of both apps.** The security underneath is the same; what changed is how it is explained.
 
@@ -29,6 +29,29 @@ Think of a **permission pass** as a prepaid card with rules that you give to an 
 | Wallet: your passes | Wallet: blocked scam request | Wallet: review a new pass |
 |---|---|---|
 | ![Mandate Wallet home with a status line and travel pass](docs/screenshots/wallet-after-passes.png) | ![Wallet approval sheet: €9,999 blocked, no money spent](docs/screenshots/wallet-after-approval-scam.png) | ![Wallet create-pass wizard, step 5: plain-English review](docs/screenshots/wallet-after-create-step5-review.png) |
+
+## What's new in v0.7.0
+
+- **Real vs Practice data split.** Both Mandate Studio and Mandate Wallet now separate your real data from scripted examples. **My data / My wallet** starts completely empty and only holds passes, keys, and receipts you actually created. **Practice** keeps the guided scenarios and example passes behind a calm top bar and dashed Practice seal so nothing simulated is ever confused with real authority.
+- **Connect a real AI agent.** Generate an ECDSA P-256 agent key with `mandate agent keygen`, bind its public key when creating a real pass in Mandate Wallet, sign requests with `mandate agent request`, and verify them live in the Wallet's **Check a real request** tool or via `mandate verify-request`. See the step-by-step [Real AI Agent Quickstart](./docs/REAL_AGENT_QUICKSTART.md).
+- **Same-origin Wallet → Studio sync.** Mandate Studio reads your real passes from Mandate Wallet's IndexedDB on the same origin in read-only mode so you can inspect them on desktop.
+- **Seal & Paper visual redesign.** Built around a single motif — the signed seal of authority — with a custom notched SVG seal mark (intact on active passes, verified checkmark on receipts, broken on stopped passes, dashed outline on Practice items), warm archival paper & charcoal neutrals, a deep treasury ink-green accent (`#165B44` light / `#2D9A72` dark), self-hosted **Fraunces** display typography (SIL OFL 1.1) with tabular figures for amounts, and printed-ticket pass cards with subtle paper grain and a perforated tear edge.
+- **Repeatable UI & copy slop checker (`tools/slop-check/`).** Audited 20 desktop and mobile screens across both apps on 35 concrete visual and copy metrics:
+  - **Before:** score **450.5** (9/35 passing)
+  - **Interim pass:** score **48.4** (26/35 passing)
+  - **Final v0.7.0:** score **0.0** (**35/35 passing**, 0 gradients, 0 glows, 0 em-dashes, 0 console errors)
+
+<p align="center">
+  <img src="docs/screenshots/v070-studio-home-light.png" alt="Mandate Studio v0.7.0 Home screen in warm archival paper light mode with Fraunces headings and seal emblem" width="820">
+</p>
+
+| Studio Home (dark mode) | Studio Practice Wallet (printed ticket) |
+|---|---|
+| ![Mandate Studio v0.7.0 dark mode](docs/screenshots/v070-studio-home-dark.png) | ![Mandate Studio v0.7.0 Practice wallet with dashed seal](docs/screenshots/v070-studio-wallet-practice.png) |
+
+| Mandate Wallet: Real (honest empty state) | Mandate Wallet: Practice pass ticket |
+|---|---|
+| ![Mandate Wallet v0.7.0 Real space starts empty](docs/screenshots/v070-wallet-passes-real.png) | ![Mandate Wallet v0.7.0 Practice printed ticket pass](docs/screenshots/v070-wallet-passes-practice.png) |
 
 ## What's new in v0.6.0
 

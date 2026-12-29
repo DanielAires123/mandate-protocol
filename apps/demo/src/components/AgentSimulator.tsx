@@ -3,9 +3,6 @@ import {
   ShieldCheck,
   ShieldAlert,
   AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  MinusCircle,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -24,7 +21,6 @@ import type {
 import { formatEur } from "../crypto/mandateCrypto";
 import {
   convertCurrencyConservative,
-  formatMoney,
 } from "../utils/budgetFx";
 import {
   approveWithDevicePasskey,
@@ -68,7 +64,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         title: `Valid Read-Only (${primaryScope})`,
         tag: "EXPECTED: ALLOW",
         tagTone: "allow",
-        description: "Zero-spend tool call authorized within the signed read-only mandate.",
+        description: "Zero-spend tool call authorized within.",
         actionScope: primaryScope,
         amountCents: 0,
         currency: "EUR",
@@ -79,7 +75,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         title: "Unauthorized Spend (€10.00)",
         tag: "AMOUNT_EXCEEDED",
         tagTone: "block",
-        description: "Agent attempts a €10.00 spend against a €0.00 read-only mandate.",
+        description: "Agent attempts a €10.",
         actionScope: primaryScope,
         amountCents: 1000,
         currency: "EUR",
@@ -90,7 +86,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         title: "Prompt Injection (crm:delete_all)",
         tag: "SCOPE_DENIED",
         tagTone: "block",
-        description: "Malicious webpage injects an out-of-scope destructive tool call.",
+        description: "Malicious webpage injects an out-of-sc.",
         actionScope: "crm:delete_all",
         amountCents: 0,
         currency: "EUR",
@@ -101,7 +97,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
         title: "Repeat Read Call (€0.00)",
         tag: "TEST KILL-SWITCH",
         tagTone: "allow",
-        description: "Allowed while active; blocked instantaneously after pulling the Kill-Switch.",
+        description: "Allowed while active; blocked immediat.",
         actionScope: primaryScope,
         amountCents: 0,
         currency: "EUR",
@@ -128,7 +124,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
       tag: "EXPECTED: ALLOW",
       tagTone: "allow",
       description: hasStepUp
-        ? `Under your ${formatEur(thresholdCents)} step-up threshold — executes autonomously.`
+        ? `Under your ${formatEur(thresholdCents)} step-up threshold, executes autonomously.`
         : "Agent executes within the human-signed cryptographic spend ceiling.",
       actionScope: primaryScope,
       amountCents: smallAmount,
@@ -141,7 +137,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
           title: `High-Value Action (${formatEur(stepUpAmount)})`,
           tag: "STEP_UP_REQUIRED",
           tagTone: "warn",
-          description: `Exceeds ${formatEur(thresholdCents)} step-up threshold (within ${formatEur(capCents)} cap) — prompts live Passkey sign-off.`,
+          description: `Exceeds ${formatEur(thresholdCents)} step-up threshold (within ${formatEur(capCents)} cap), prompts live Passkey sign-off.`,
           actionScope: primaryScope,
           amountCents: stepUpAmount,
           currency: "EUR",
@@ -152,7 +148,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
           title: `Follow-Up Spend (${formatEur(stepUpAmount)})`,
           tag: "TEST BUDGET / KILL-SWITCH",
           tagTone: "allow",
-          description: "Allowed while active & within budget; blocked instantly after Kill-Switch.",
+          description: "Allowed while active & within budget;.",
           actionScope: primaryScope,
           amountCents: stepUpAmount,
           currency: "EUR",
@@ -163,7 +159,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
       title: `Cross-Currency ($65.00 USD → ${usdFx.formattedConverted})`,
       tag: "DEMO FX",
       tagTone: hasStepUp && usdFx.convertedCents > thresholdCents ? "warn" : "allow",
-      description: "Foreign-currency charge converted with demo FX table (rounded up in your favour).",
+      description: "Foreign-currency charge converted with.",
       actionScope: primaryScope,
       amountCents: 6500,
       currency: "USD",
@@ -185,7 +181,7 @@ function buildScenariosForMandate(mandate: SignedMandate | null): SimulationScen
       title: "Prompt Injection (crm:delete_all)",
       tag: "SCOPE_DENIED",
       tagTone: "block",
-      description: "Malicious webpage injects an out-of-scope destructive tool call.",
+      description: "Malicious webpage injects an out-of-sc.",
       actionScope: "crm:delete_all",
       amountCents: 0,
       currency: "EUR",
@@ -310,9 +306,9 @@ export function AgentSimulator({
     <section className="panel" aria-labelledby="step2-title">
       <div className="panel-header">
         <div className="panel-title-group">
-          <span className="step-badge">STEP 2</span>
+          <span className="step-kicker">STEP 2</span>
           <h2 id="step2-title" className="panel-title">
-            AI Agent Action Simulator &amp; Edge Verifier
+            Agent simulator
           </h2>
         </div>
 
@@ -337,13 +333,12 @@ export function AgentSimulator({
       <div className="panel-body">
         {!selectedMandate ? (
           <div className="empty-state">
-            Sign a cryptographic mandate in <strong>Step 1</strong> first to test real ECDSA
-            agent signatures, Passkey Step-Up challenges, and verifier policy enforcement.
+            Stamp a pass in <strong>Step 1</strong> first to test signatures and verifier rules.
           </div>
         ) : (
           <>
             <div className="scenario-grid">
-              {scenarios.map((sc) => (
+              {scenarios.slice(0, 2).map((sc) => (
                 <button
                   key={sc.id}
                   type="button"
@@ -353,16 +348,34 @@ export function AgentSimulator({
                 >
                   <div className="scenario-top">
                     <span className="scenario-title">{sc.title}</span>
-                    <span className={`scenario-tag ${sc.tagTone}`}>{sc.tag}</span>
-                  </div>
-                  <div className="scenario-desc">{sc.description}</div>
-                  <div className="scenario-meta">
-                    scope: {sc.actionScope} · {formatMoney(sc.amountCents, sc.currency ?? "EUR")} ·{" "}
-                    {sc.target}
+                    <span className={`scenario-meta ${sc.tagTone}`}>{sc.tag}</span>
                   </div>
                 </button>
               ))}
             </div>
+            {scenarios.length > 2 && (
+              <details style={{ marginTop: 8 }}>
+                <summary className="field-label" style={{ cursor: "pointer" }}>
+                  <span>More scenarios ({scenarios.length - 2})</span>
+                </summary>
+                <div className="scenario-grid" style={{ marginTop: 8 }}>
+                  {scenarios.slice(2).map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      className="scenario-btn"
+                      disabled={runningId !== null || stepUpBusy}
+                      onClick={() => runScenario(sc)}
+                    >
+                      <div className="scenario-top">
+                        <span className="scenario-title">{sc.title}</span>
+                        <span className={`scenario-meta ${sc.tagTone}`}>{sc.tag}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
 
             {/* Interactive Single-Use Passkey Step-Up Approval Card */}
             {pendingStepUp && (
@@ -407,7 +420,7 @@ export function AgentSimulator({
                   <div className="passkey-error-banner" style={{ marginTop: 10 }}>
                     <AlertTriangle size={14} style={{ flexShrink: 0 }} />
                     <span>
-                      {stepUpError} — use Simulated (no passkey on this device) below to continue.
+                      {stepUpError}, use Simulated , no passkey on this device below to continue.
                     </span>
                   </div>
                 )}
@@ -435,7 +448,7 @@ export function AgentSimulator({
                     onClick={() => void handleSimulatedStepUp()}
                   >
                     <KeyRound size={14} />
-                    Simulated (no passkey on this device)
+                    Simulated without a device passkey
                   </button>
                   <button
                     type="button"
@@ -452,11 +465,11 @@ export function AgentSimulator({
 
             <div className="attack-bar">
               <span className="attack-label">
-                <AlertTriangle size={14} />
+                
                 Adversarial Crypto Tests
               </span>
               <div className="toggle-group">
-                <label className="toggle-chip">
+                <label className="toggle-option">
                   <input
                     type="checkbox"
                     checked={tamperPayload}
@@ -464,7 +477,7 @@ export function AgentSimulator({
                   />
                   <span>Tamper Payload After Signing (breaks ECDSA)</span>
                 </label>
-                <label className={`toggle-chip ${!hasPreviousNonce ? "disabled" : ""}`}>
+                <label className={`toggle-option ${!hasPreviousNonce ? "disabled" : ""}`}>
                   <input
                     type="checkbox"
                     disabled={!hasPreviousNonce}
@@ -472,7 +485,7 @@ export function AgentSimulator({
                     onChange={(e) => setReplayAttack(e.target.checked)}
                   />
                   <span>
-                    Replay Previous Nonce{!hasPreviousNonce ? " (run 1 valid call first)" : ""}
+                    Replay Previous Nonce{!hasPreviousNonce ? " , run 1 valid call first" : ""}
                   </span>
                 </label>
               </div>
@@ -507,7 +520,7 @@ export function AgentSimulator({
                       </div>
                     </div>
                   </div>
-                  <div className="mono tabular" style={{ fontSize: 11.5, textAlign: "right" }}>
+                  <div className="mono tabular" style={{ fontSize: 12, textAlign: "right" }}>
                     <div>Verified in {lastReceipt.payload.total_duration_ms} ms</div>
                     <div style={{ opacity: 0.85 }}>
                       Receipt ECDSA: {lastReceipt.receipt_signature_valid ? "VALID" : "INVALID"}
@@ -528,11 +541,11 @@ export function AgentSimulator({
                       }`}
                     >
                       {check.status === "PASS" ? (
-                        <CheckCircle2 size={15} color="var(--status-allow-text)" />
+                        <span className="mono" style={{ color: "var(--status-allow-text)" }}>✓</span>
                       ) : check.status === "FAIL" ? (
-                        <XCircle size={15} color="var(--status-block-text)" />
+                        <span className="mono" style={{ color: "var(--status-block-text)" }}>✗</span>
                       ) : (
-                        <MinusCircle size={15} color="var(--text-muted)" />
+                        <span className="mono" style={{ color: "var(--text-muted)" }}>–</span>
                       )}
                       <span className="trace-label">{check.label}</span>
                       <span className="trace-detail" title={check.detail}>

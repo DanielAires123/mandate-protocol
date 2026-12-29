@@ -98,11 +98,11 @@ export function PasskeyStatusPanel({
                   <strong>{passkey.signCount}</strong> · {passkey.publicKeySource}
                 </>
               ) : !supported ? (
-                "WebAuthn unavailable in this browser context — simulated fallback available."
+                "WebAuthn unavailable in this browser context, simulated fallback available."
               ) : platformReady === false ? (
                 mode === "simple"
-                  ? "Your browser doesn’t have Face ID/Touch ID turned on here — no problem, we’ll use a built-in demo approval instead."
-                  : "No platform authenticator detected — you can still try registering a security key or use simulated approval."
+                  ? "Your browser doesn’t have Face ID/Touch ID turned on here, no problem, we’ll use a built-in demo approval instead."
+                  : "No platform authenticator detected, you can still try registering a security key or use simulated approval."
               ) : (
                 mode === "simple"
                   ? "Optional: connect your device’s Face ID, Touch ID, or PIN to approve big purchases for real."
@@ -137,8 +137,8 @@ export function PasskeyStatusPanel({
           ) : (
             <button
               type="button"
-              className="btn-primary"
-              style={{ width: "auto", padding: "8px 13px", fontSize: 12.5 }}
+              className="btn-secondary"
+              style={{ width: "auto", padding: "8px 13px", fontSize: 12 }}
               onClick={handleRegister}
               disabled={busy || !supported}
             >
@@ -152,7 +152,7 @@ export function PasskeyStatusPanel({
       {error && (
         <div className="passkey-error-banner">
           <AlertTriangle size={14} style={{ flexShrink: 0 }} />
-          <span>{error} — you can still use Simulated (no passkey on this device) for approvals.</span>
+          <span>{error}, you can still use Simulated , no passkey on this device for approvals.</span>
         </div>
       )}
 
@@ -162,7 +162,7 @@ export function PasskeyStatusPanel({
             <span className="mono" style={{ fontWeight: 600, color: "var(--status-allow-text)" }}>
               WebAuthn {proof.ceremony === "assertion" ? "Assertion" : "Registration"} Verified In-Browser (WebCrypto ECDSA P-256)
             </span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
               {new Date(proof.verifiedAt).toLocaleTimeString()}
             </span>
           </div>

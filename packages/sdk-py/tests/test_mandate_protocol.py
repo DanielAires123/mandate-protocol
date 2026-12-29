@@ -41,7 +41,7 @@ from mandate_protocol import (
 
 class TestMandateProtocolPythonSdk(unittest.TestCase):
     def test_version(self) -> None:
-        self.assertEqual(__version__, "0.6.0")
+        self.assertEqual(__version__, "0.7.0")
 
     def test_canonicalize_and_sha256(self) -> None:
         obj = {"z": 1, "a": {"d": [3, 2, 1], "b": "hello", "c": 10.0}}

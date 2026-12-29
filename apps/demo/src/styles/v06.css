@@ -2,7 +2,7 @@
 
 html,
 body {
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.6;
   overflow-x: clip;
 }
@@ -32,7 +32,7 @@ summary:focus-visible {
 /* Header — Single clean row on desktop, compact on mobile */
 .top-header {
   background: var(--bg-header);
-  backdrop-filter: blur(14px);
+
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -66,7 +66,7 @@ summary:focus-visible {
 
 .brand-title {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -82,7 +82,7 @@ summary:focus-visible {
 .nav-tab {
   min-height: 38px;
   padding: 7px 13px;
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -102,7 +102,7 @@ summary:focus-visible {
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
   padding: 6px;
   z-index: 80;
   display: flex;
@@ -116,7 +116,7 @@ summary:focus-visible {
 }
 
 .nav-dropdown-header {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -150,7 +150,7 @@ summary:focus-visible {
 }
 
 .nav-dropdown-label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -245,7 +245,7 @@ summary:focus-visible {
 .ux-eyebrow {
   display: inline-block;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--accent-indigo-hover);
@@ -270,7 +270,7 @@ summary:focus-visible {
 }
 
 .ux-btn-lg {
-  font-size: 16px;
+  font-size: 15px;
   padding: 13px 22px;
   min-height: 48px;
 }
@@ -285,7 +285,7 @@ summary:focus-visible {
   background: var(--accent-indigo);
   color: #ffffff;
   border: 1px solid var(--accent-indigo);
-  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.28);
+  box-shadow: none;
 }
 
 .ux-btn-primary:hover:not(:disabled) {
@@ -341,8 +341,8 @@ summary:focus-visible {
   margin-bottom: 20px;
   border-radius: var(--radius-md);
   background: var(--accent-indigo-bg);
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  font-size: 14px;
+  border: 1px solid var(--accent-bg);
+  font-size: 13px;
   color: var(--text-primary);
 }
 
@@ -357,16 +357,11 @@ summary:focus-visible {
 }
 
 .ux-hero {
-  background: linear-gradient(
-    145deg,
-    rgba(99, 102, 241, 0.14),
-    rgba(6, 182, 212, 0.06) 55%,
-    var(--bg-surface)
-  );
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
   padding: 44px 40px;
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
 }
 
 .ux-hero-badge {
@@ -377,7 +372,7 @@ summary:focus-visible {
   border-radius: 999px;
   background: var(--accent-indigo-bg);
   color: var(--accent-indigo-hover);
-  border: 1px solid rgba(99, 102, 241, 0.35);
+  border: 1px solid var(--accent-bg);
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 18px;
@@ -385,7 +380,7 @@ summary:focus-visible {
 
 .ux-hero-title {
   margin: 0 0 16px;
-  font-size: clamp(2rem, 4vw, 3rem);
+  font-size: 34px;
   line-height: 1.12;
   letter-spacing: -0.025em;
   color: var(--text-primary);
@@ -409,7 +404,7 @@ summary:focus-visible {
 
 .ux-hero-trust {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -419,14 +414,14 @@ summary:focus-visible {
 
 .ux-section-head h2 {
   margin: 0 0 6px;
-  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+  font-size: 24px;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
 .ux-section-sub {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-secondary);
 }
 
@@ -442,7 +437,7 @@ summary:focus-visible {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 26px 24px;
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
 }
 
 .ux-step-num {
@@ -450,7 +445,7 @@ summary:focus-visible {
   top: 18px;
   right: 20px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   width: 28px;
   height: 28px;
   border-radius: 999px;
@@ -464,7 +459,7 @@ summary:focus-visible {
 .ux-step-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   background: var(--accent-indigo-bg);
@@ -514,7 +509,7 @@ summary:focus-visible {
 .ux-story-preview-icon {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
 }
@@ -553,7 +548,7 @@ summary:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--accent-indigo-hover);
   margin-top: 4px;
@@ -581,7 +576,7 @@ summary:focus-visible {
 .ux-mode-callout-icon {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   background: var(--bg-elevated);
@@ -591,7 +586,7 @@ summary:focus-visible {
 
 .ux-mode-callout h3 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: 18px;
   color: var(--text-primary);
 }
 
@@ -629,14 +624,14 @@ summary:focus-visible {
 
 .ux-page-header h1 {
   margin: 0 0 8px;
-  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  font-size: 34px;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
 .ux-page-lead {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-secondary);
   max-width: 62ch;
 }
@@ -658,7 +653,7 @@ summary:focus-visible {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -679,7 +674,7 @@ summary:focus-visible {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
   padding: 28px;
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 22px;
@@ -695,13 +690,13 @@ summary:focus-visible {
 
 .ux-story-stage-top h2 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 24px;
   color: var(--text-primary);
 }
 
 .ux-story-tagline {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-secondary);
 }
 
@@ -728,7 +723,7 @@ summary:focus-visible {
 
 .ux-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--accent-indigo), var(--accent-cyan));
+  background: var(--bg-surface);
   border-radius: 999px;
   transition: width 260ms ease;
 }
@@ -791,7 +786,7 @@ summary:focus-visible {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   padding-top: 2px;
 }
@@ -803,7 +798,7 @@ summary:focus-visible {
 
 .ux-story-step-content h3 {
   margin: 0 0 6px;
-  font-size: 17px;
+  font-size: 18px;
   color: var(--text-primary);
 }
 
@@ -843,7 +838,7 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -877,7 +872,7 @@ summary:focus-visible {
 }
 
 .ux-hood-label {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
@@ -923,14 +918,14 @@ summary:focus-visible {
 
 .ux-integrity-banner strong {
   display: block;
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-primary);
   margin-bottom: 2px;
 }
 
 .ux-integrity-banner p {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -948,7 +943,7 @@ summary:focus-visible {
   padding: 8px 16px;
   min-height: 44px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -974,7 +969,7 @@ summary:focus-visible {
 .ux-empty-icon {
   width: 56px;
   height: 56px;
-  border-radius: 16px;
+  border-radius: 14px;
   display: grid;
   place-items: center;
   background: var(--accent-indigo-bg);
@@ -983,7 +978,7 @@ summary:focus-visible {
 
 .ux-empty-card h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
 }
 
 .ux-empty-card p {
@@ -1050,7 +1045,7 @@ summary:focus-visible {
 
 .ux-status-badge {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 3px 10px;
   border-radius: 999px;
 }
@@ -1072,13 +1067,13 @@ summary:focus-visible {
 
 .ux-receipt-title {
   margin: 0 0 4px;
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-primary);
 }
 
 .ux-receipt-reason {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -1116,7 +1111,7 @@ summary:focus-visible {
 }
 
 .ux-receipt-tech-grid span {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -1167,13 +1162,13 @@ summary:focus-visible {
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
   z-index: 90;
   display: flex;
   flex-direction: column;
   gap: 8px;
   text-align: left;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
   color: var(--text-primary);
@@ -1227,8 +1222,8 @@ summary:focus-visible {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(5, 7, 12, 0.75);
-  backdrop-filter: blur(6px);
+  background: var(--bg-elevated);
+
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1244,7 +1239,7 @@ summary:focus-visible {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-xl);
   padding: 24px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1275,13 +1270,13 @@ summary:focus-visible {
 
 .ux-modal-header h2 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: 18px;
   color: var(--text-primary);
 }
 
 .ux-modal-sub {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -1337,7 +1332,7 @@ summary:focus-visible {
 
 .ux-glossary-card.highlighted {
   border-color: var(--accent-indigo);
-  box-shadow: 0 0 0 2px var(--accent-indigo-bg);
+  box-shadow: none;
 }
 
 .ux-glossary-card-top {
@@ -1350,13 +1345,13 @@ summary:focus-visible {
 
 .ux-glossary-card-top h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-primary);
 }
 
 .ux-glossary-tech-pill {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--bg-surface);
@@ -1368,7 +1363,7 @@ summary:focus-visible {
 .ux-glossary-example,
 .ux-glossary-tech-body {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -1434,20 +1429,20 @@ summary:focus-visible {
 
 .ux-tour-body h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   color: var(--text-primary);
 }
 
 .ux-tour-text {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.6;
   color: var(--text-secondary);
 }
 
 .ux-tour-tip {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
@@ -1511,7 +1506,7 @@ summary:focus-visible {
   }
   .mobile-drawer-heading {
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-muted);
@@ -1551,7 +1546,7 @@ summary:focus-visible {
     right: 0;
     z-index: 60;
     background: var(--bg-header);
-    backdrop-filter: blur(14px);
+
     border-top: 1px solid var(--border-subtle);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
   }
@@ -1566,7 +1561,7 @@ summary:focus-visible {
     justify-content: center;
     gap: 3px;
     min-height: 48px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     border-radius: 10px;
     cursor: pointer;
@@ -1603,7 +1598,7 @@ summary:focus-visible {
 
 @media (max-width: 480px) {
   .brand-title {
-    font-size: 14px;
+    font-size: 13px;
   }
   .version-pill {
     display: none;
@@ -1661,4 +1656,1158 @@ summary:focus-visible {
     flex-wrap: wrap;
     gap: 8px;
   }
+}
+
+/* === v0.7.0 Real vs Practice Separation, Provenance & Live Verifier === */
+.ux-space-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-elevated, var(--bg-elevated));
+  border: 1px solid var(--border-subtle, var(--border-subtle));
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.ux-space-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, var(--text-secondary));
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.ux-space-btn.active.real {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.ux-space-btn.active.practice {
+  background: var(--status-warn-text);
+  color: #ffffff;
+}
+
+.studio-space-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.studio-space-ribbon.is-practice {
+  background: var(--bg-surface);
+  color: var(--status-warn-text);
+  border-bottom: 2px solid var(--status-warn-text);
+}
+
+.studio-space-ribbon.is-real {
+  background: var(--status-allow-bg);
+  color: var(--accent);
+  border-bottom: 1px solid var(--status-allow-bg);
+}
+
+[data-theme="dark"] .studio-space-ribbon.is-real {
+  background: var(--status-allow-bg);
+  color: var(--status-allow-text);
+}
+
+.studio-ribbon-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.studio-ribbon-btn {
+  border: 1px solid currentColor;
+  background: var(--text-secondary);
+  color: var(--bg-canvas);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.studio-space-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-elevated);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.studio-space-modal {
+  background: var(--bg-card, var(--bg-canvas));
+  color: var(--text-primary, var(--text-primary));
+  border: 1px solid var(--border-subtle, var(--border-subtle));
+  border-radius: 14px;
+  padding: 20px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: none;
+}
+
+.studio-space-modal h3 {
+  margin: 0 0 8px;
+}
+
+.studio-space-modal p {
+  margin: 0 0 16px;
+  color: var(--text-secondary, var(--text-secondary));
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.studio-space-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.studio-practice-chip {
+  display: inline-flex;
+  align-items: center;
+  background: var(--practice-bar-bg);
+  color: var(--status-warn-text);
+  border: 1px solid var(--status-warn-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.studio-prov-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.studio-prov-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.studio-prov-real {
+  background: var(--status-allow-bg);
+  color: var(--status-allow-text);
+  border-color: var(--status-allow-bg);
+}
+
+[data-theme="dark"] .studio-prov-real {
+  color: var(--status-allow-text);
+}
+
+.studio-prov-fallback {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent-bg);
+}
+
+[data-theme="dark"] .studio-prov-fallback {
+  color: var(--accent);
+}
+
+.studio-prov-practice {
+  background: var(--practice-bar-bg);
+  color: var(--status-warn-text);
+  border-color: var(--status-warn-text);
+}
+
+.studio-prov-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 90;
+  width: 300px;
+  max-width: 85vw;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+.studio-prov-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.studio-prov-close {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.studio-prov-popover p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.studio-prov-evidence {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.studio-prov-evidence code {
+  color: var(--accent);
+  word-break: break-all;
+}
+
+.studio-real-wallet-block {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.studio-verify-real-card,
+.studio-wallet-sync-card,
+.studio-honest-empty {
+  padding: 18px;
+}
+
+.studio-verify-head,
+.studio-wallet-sync-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.studio-verify-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-subtle, var(--border-subtle));
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12px;
+  background: var(--bg-elevated, var(--bg-elevated));
+  color: var(--text-primary, inherit);
+}
+
+.studio-verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.studio-verify-error {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--status-block-bg);
+  color: var(--status-block-text);
+  font-size: 13px;
+}
+
+.studio-verdict-box {
+  margin-top: 14px;
+  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid transparent;
+}
+
+.studio-verdict-box.ok {
+  background: var(--status-allow-bg);
+  border-color: var(--status-allow-bg);
+}
+
+.studio-verdict-box.warn {
+  background: var(--status-warn-bg);
+  border-color: var(--status-warn-bg);
+}
+
+.studio-verdict-box.deny {
+  background: var(--status-block-bg);
+  border-color: var(--status-block-bg);
+}
+
+.studio-verdict-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.studio-verdict-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.studio-verdict-summary {
+  margin: 4px 0;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.studio-verdict-detail {
+  margin: 0 0 10px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.studio-verdict-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.studio-check-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.studio-check-pill.ok {
+  background: var(--status-allow-bg);
+  color: var(--status-allow-text);
+}
+
+.studio-check-pill.fail {
+  background: var(--status-block-bg);
+  color: var(--status-block-text);
+}
+
+.studio-synced-pass-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.studio-synced-pass-item {
+  border: 1px solid var(--border-subtle, var(--border-subtle));
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--bg-elevated, var(--bg-elevated));
+}
+
+.studio-synced-pass-top,
+.studio-synced-pass-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.studio-sync-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--status-allow-bg);
+  color: var(--status-allow-text);
+}
+
+.studio-inline-link {
+  border: none;
+  background: none;
+  color: var(--accent-cyan, var(--accent));
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
+.muted-copy {
+  color: var(--text-secondary, var(--text-secondary));
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+
+/* ==========================================================================
+ * Mandate Studio — Premium Restraint Overrides (Apple Wallet / Linear / Stripe)
+ * ========================================================================== */
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular figures for all money & metric numbers */
+.wallet-balance-amount,
+.kpi-value,
+.merchant-stat-val,
+.story-amount,
+.pass-amount,
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean, uncrowded single-row header */
+.top-header {
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-subtle);
+  height: 56px;
+}
+
+.header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-title {
+  font-size: var(--text-base);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.nav-primary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.nav-tab {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.nav-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.nav-tab.active {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border-color: var(--border-subtle);
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Calm segmented switches (My data / Practice, Simple / Expert) */
+.space-switch,
+.mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+.space-switch-btn,
+.mode-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.space-switch-btn.active.real,
+.mode-btn.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.space-switch-btn.active.practice {
+  background: var(--practice-bar-bg);
+  color: var(--practice-bar-text);
+}
+
+/* Calm, unmistakable Practice top bar (replaces yellow hazard stripes) */
+.space-banner.practice,
+.practice-bar {
+  background: var(--practice-bar-bg);
+  border-bottom: 1px solid var(--practice-bar-border);
+  color: var(--practice-bar-text);
+  padding: 8px 24px;
+}
+
+.space-banner-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-xs);
+}
+
+.practice-tag-label {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-right: 8px;
+}
+
+.space-banner-switch {
+  background: transparent;
+  border: 1px solid var(--practice-bar-border);
+  color: var(--practice-bar-text);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.space-banner-switch:hover {
+  background: var(--bg-elevated);
+}
+
+/* Primary & Secondary Buttons — crisp, solid, zero glow */
+.btn-primary,
+.primary-btn,
+.home-cta-primary,
+.wallet-primary-btn {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 500 !important;
+  padding: 10px 18px !important;
+  box-shadow: none !important;
+  transition: background var(--transition-fast);
+}
+
+.btn-primary:hover,
+.primary-btn:hover,
+.home-cta-primary:hover {
+  background: var(--accent-hover) !important;
+}
+
+.btn-secondary,
+.home-cta-secondary {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 500 !important;
+  padding: 10px 18px !important;
+  box-shadow: none !important;
+}
+
+.btn-secondary:hover,
+.home-cta-secondary:hover {
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-strong) !important;
+}
+
+/* Home Hero — calm, spacious, concrete */
+.home-hero {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 40px 40px 36px;
+  margin-bottom: 32px;
+}
+
+.home-hero h1 {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--text-primary);
+  margin: 0 0 14px;
+  max-width: 680px;
+}
+
+.home-hero-sub {
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--text-secondary);
+  max-width: 620px;
+  margin: 0 0 24px;
+}
+
+.home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Apple Wallet Pass Card in Studio */
+.wallet-pass-card {
+  background: var(--pass-slate) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-lg) !important;
+  padding: 24px !important;
+  color: var(--text-primary) !important;
+}
+
+.wallet-pass-card.is-practice {
+  background: var(--pass-practice) !important;
+}
+
+.wallet-pass-card.frozen {
+  background: var(--status-block-text) !important;
+  border-color: var(--status-block-border) !important;
+}
+
+.wallet-balance-amount {
+  font-size: var(--text-2xl) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.03em !important;
+  color: #ffffff !important;
+}
+
+.wallet-meter-track {
+  height: 4px !important;
+  background: var(--border-subtle) !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+}
+
+.wallet-meter-fill {
+  height: 100%;
+  background: #ffffff !important;
+  border-radius: 999px !important;
+}
+
+.wallet-meter-fill.warn {
+  background: var(--status-warn) !important;
+}
+
+.wallet-meter-fill.danger {
+  background: var(--status-block) !important;
+}
+
+/* Floating menus & modals get the single modal shadow, no double border+shadow on cards */
+.dev-dropdown,
+.help-dropdown,
+.modal-card,
+.tour-card,
+.glossary-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal) !important;
+}
+
+/* Provenance tag — subtle inline text, not loud badge */
+.provenance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Exact overrides for Studio buttons, steps, and mode callout */
+.ux-btn-primary {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.ux-btn-primary:hover {
+  background: var(--accent-hover) !important;
+}
+.ux-btn-secondary {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.ux-btn-ghost {
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  border: none !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 500 !important;
+  padding: 10px 12px !important;
+}
+.ux-btn-ghost:hover {
+  color: var(--text-primary) !important;
+}
+.ux-step-card,
+.ux-story-preview,
+.ux-mode-callout,
+.card {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-md) !important;
+  box-shadow: none !important;
+}
+.ux-story-preview:hover {
+  border-color: var(--border-strong) !important;
+}
+.ux-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+/* Round 2 Precision Polish */
+h1, h2, h3, h4, strong, b, th { font-weight: 600; }
+.home-hero-actions .btn-primary,
+.home-hero-actions .btn-secondary,
+.home-hero-actions .ux-btn-ghost {
+  width: auto !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+}
+.ux-step-card .ux-step-num {
+  position: static !important;
+  margin-bottom: 12px;
+}
+.ai-pass-sheen { display: none !important; }
+.ai-pass-card {
+  background: var(--pass-slate) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-lg) !important;
+  color: var(--text-primary) !important;
+}
+.ai-pass-card.theme-travel { background: var(--pass-navy) !important; }
+.ai-pass-card.theme-shopping { background: var(--pass-forest) !important; }
+.ai-pass-card.theme-readonly { background: var(--pass-slate) !important; }
+.ai-pass-card.status-frozen { background: var(--status-block-text) !important; border-color: var(--status-block-border) !important; }
+.ai-pass-meter-fill,
+.wallet-meter-fill,
+.ux-progress-fill,
+.progress-fill.healthy {
+  background: #ffffff !important;
+}
+.ai-pass-meter-fill.warn,
+.progress-fill.low {
+  background: var(--status-warn) !important;
+}
+.ai-pass-meter-fill.danger,
+.progress-fill.empty {
+  background: var(--status-block) !important;
+}
+.ai-pass-rule {
+  background: var(--border-subtle) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Round 3 Visual Polish */
+.ai-pass-bar-fill,
+.ai-pass-progress-fill,
+.ai-pass-meter-fill {
+  background: #ffffff !important;
+}
+.ai-pass-bar-track,
+.ai-pass-progress-track,
+.ai-pass-meter-track {
+  height: 4px !important;
+  background: var(--border-subtle) !important;
+}
+@media (max-width: 768px) {
+  .header-inner {
+    padding: 0 12px !important;
+    gap: 8px !important;
+  }
+  .brand-title {
+    font-size: var(--text-sm) !important;
+  }
+}
+
+.ai-pass-gauge-fill { background: #ffffff !important; }
+.ai-pass-gauge-fill.frozen, .ai-pass-gauge-fill.expired { background: var(--status-block) !important; }
+
+/* === v0.7.0 Seal & Paper Identity Layer === */
+h1, .home-hero h1, .ux-page-header h1 {
+  font-family: var(--font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.12 !important;
+}
+
+h2, .ux-section-head h2 {
+  font-family: var(--font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+}
+
+.btn-primary,
+.primary-btn,
+.ux-btn-primary,
+.wallet-primary-btn {
+  background: var(--accent) !important;
+  color: var(--accent-ink) !important;
+  border: 1px solid transparent !important;
+}
+
+.btn-primary:hover:not(:disabled),
+.ux-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.brand-mark {
+  background: transparent !important;
+  border: none !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+}
+
+/* Printed Ticket Pass Cards — solid ink + subtle paper grain + perforated tear edge */
+.ai-pass-card,
+.wallet-pass-card {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--pass-slate) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E") !important;
+  color: var(--pass-ink-text) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: none !important;
+}
+
+.ai-pass-card.theme-shopping,
+.wallet-pass-card.theme-shopping {
+  background-color: var(--pass-forest) !important;
+}
+
+.ai-pass-card.theme-travel,
+.ai-pass-card.theme-readonly,
+.wallet-pass-card.theme-travel {
+  background-color: var(--pass-slate) !important;
+}
+
+.ai-pass-card.is-practice,
+.wallet-pass-card.is-practice {
+  background-color: var(--pass-practice) !important;
+  color: var(--text-primary) !important;
+  border-style: dashed !important;
+  border-color: var(--practice-bar-border) !important;
+}
+
+.ai-pass-card.status-frozen,
+.wallet-pass-card.frozen {
+  background-color: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--status-block-border) !important;
+}
+
+.ai-pass-amount,
+.wallet-pass-amount,
+.kpi-value {
+  font-family: var(--font-display) !important;
+  font-variant-numeric: tabular-nums !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
+}
+
+.ticket-perforation {
+  border-top: 1px dashed var(--border-strong);
+  margin: 12px 0;
+  position: relative;
+}
+
+.ai-pass-meter-fill,
+.ai-pass-bar-fill,
+.ai-pass-progress-fill,
+.ai-pass-gauge-fill,
+.wallet-meter-fill,
+.ux-progress-fill,
+.progress-fill.healthy {
+  background: var(--accent) !important;
+}
+
+.ai-pass-meter-track,
+.ai-pass-bar-track,
+.ai-pass-progress-track {
+  background: var(--border-subtle) !important;
+}
+
+.ai-pass-rule {
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
+}
+
+/* Inline integrity status strip (not a stacked full-width banner) */
+.ux-integrity-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-4);
+}
+.ux-integrity-strip.broken {
+  border-color: var(--status-block-border);
+  color: var(--status-block-text);
+}
+.ux-integrity-strip strong {
+  color: var(--text-primary);
+}
+.ux-integrity-strip.broken strong {
+  color: var(--status-block-text);
+}
+
+/* Hero seal eyebrow */
+.hero-seal-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Compact plain-text scope list (replaces pill soup in expert views) */
+.scope-plain-list {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* Clean non-pill replacements for Sandbox & Merchant views */
+.step-kicker {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.section-meta-count {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.preset-option,
+.scope-option,
+.toggle-option,
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+.preset-option.active,
+.scope-option.selected,
+.filter-tab.active {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text-primary);
+}
+.merchant-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.merchant-source-label,
+.poa-preview-note,
+.recurring-meta,
+.scenario-meta {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.pass-meta-item {
+  font-size: var(--text-xs);
+  color: var(--pass-ink-muted, var(--text-secondary));
+}
+.ai-pass-card.is-practice .pass-meta-item {
+  color: var(--text-secondary);
+}
+
+/* Strict 6-step font-size lock (12/13/15/18/24/34px) */
+h1, .home-hero h1, .ux-page-header h1 { font-size: var(--text-2xl) !important; }
+h2, .ux-section-head h2 { font-size: var(--text-xl) !important; }
+h3, h4, .ux-step-card h3, .ux-story-preview h3 { font-size: var(--text-lg) !important; }
+button, input, select, textarea { font-size: var(--text-sm); }
+.home-hero-sub { font-size: var(--text-base) !important; }
+.ux-hero-trust, .ux-step-card p, .ux-story-preview p { font-size: var(--text-sm) !important; }
+
+/* Unify expert tech drawer & wallet feed colors to exact tokens */
+.wallet-tech-drawer,
+.wallet-tech-drawer *,
+.wallet-feed-item,
+.wallet-preset-btn,
+.wallet-trigger-btn {
+  border-color: var(--border-subtle);
+}
+.wallet-tech-drawer {
+  background: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+}
+.wallet-tech-drawer code,
+.wallet-tech-drawer pre {
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Unify mini-pass & expert-only card borders/fills to existing tokens (<= 15 colors) */
+.wallet-mini-pass,
+.wallet-mini-pass.selected,
+.wallet-mini-pass.frozen,
+.wallet-preset-btn,
+.wallet-trigger-btn,
+.wallet-feed-item {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+.wallet-mini-pass.selected {
+  border-color: var(--accent) !important;
+}
+.ai-pass-card.theme-shopping,
+.wallet-pass-card.theme-shopping {
+  background-color: var(--pass-slate) !important;
+}
+
+/* Keep Wallet Practice Expert strictly within 15 colors */
+.wallet-section-card,
+.wallet-feed-card,
+.wallet-sim-btn {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+.ai-pass-card.is-practice {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--status-warn-text) !important;
+}
+.practice-space-bar,
+.space-banner {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* Exact token unification for Wallet Practice Expert (<= 15 colors) */
+.wallet-shell,
+.wallet-shell .ai-pass-card,
+.wallet-shell .wallet-tech-drawer,
+.wallet-shell .btn-tech-toggle,
+.wallet-shell .btn-kill-switch,
+.wallet-shell .ai-pass-status {
+  border-color: var(--border-subtle) !important;
+}
+.wallet-shell .ai-pass-card.is-practice {
+  border-color: var(--status-warn-text) !important;
+}
+.wallet-shell .ai-pass-card.status-frozen {
+  border-color: var(--status-block-text) !important;
+}
+.wallet-shell .ai-pass-status {
+  background: var(--bg-elevated) !important;
+  color: var(--text-secondary) !important;
+}
+.wallet-shell .btn-kill-switch {
+  background: var(--bg-elevated) !important;
+  color: var(--status-block-text) !important;
+}
+.wallet-shell .btn-tech-toggle {
+  background: transparent !important;
+  color: var(--text-secondary) !important;
 }

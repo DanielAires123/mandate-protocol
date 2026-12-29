@@ -6,12 +6,6 @@ import {
   ChevronDown,
   ChevronRight,
   ShieldPlus,
-  Sparkles,
-  Plane,
-  ShoppingBag,
-  Terminal,
-  Vault,
-  FileText,
   CalendarClock,
 } from "lucide-react";
 import type {
@@ -124,13 +118,6 @@ const POLICY_PRESETS: PolicyPreset[] = [
   },
 ];
 
-function PresetIcon({ icon }: { icon: PolicyPreset["icon"] }) {
-  if (icon === "plane") return <Plane size={13} />;
-  if (icon === "bag") return <ShoppingBag size={13} />;
-  if (icon === "terminal") return <Terminal size={13} />;
-  if (icon === "calendar") return <CalendarClock size={13} />;
-  return <Vault size={13} />;
-}
 
 interface MandateSignerProps {
   onIssueMandate: (params: {
@@ -268,7 +255,7 @@ export function MandateSigner({
       const msg = err instanceof Error ? err.message : "Failed to sign mandate.";
       setErrorMsg(
         authMethod === "webauthn-passkey"
-          ? `Passkey prompt did not complete (${msg}). Retry or use Simulated (no passkey on this device).`
+          ? `Passkey prompt did not complete (${msg}). Retry or use Simulated , no passkey on this device.`
           : msg
       );
     } finally {
@@ -280,40 +267,34 @@ export function MandateSigner({
     <section className="panel" aria-labelledby="step1-title">
       <div className="panel-header">
         <div className="panel-title-group">
-          <span className="step-badge">STEP 1</span>
+          <span className="step-kicker">STEP 1</span>
           <h2 id="step1-title" className="panel-title">
-            Human Mandate Signer
+            Mandate signer
           </h2>
         </div>
-        <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-          window.crypto.subtle · P-256
+        <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+          WebCrypto P-256
         </span>
       </div>
 
       <div className="panel-body">
         {/* 1-Click Policy Presets */}
-        <div className="field">
-          <div className="field-label">
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Sparkles size={13} color="var(--accent-indigo-hover)" />
-              1-Click Policy Presets
-            </span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-              instant templates
-            </span>
-          </div>
-          <div className="policy-preset-grid">
+        <details className="field">
+          <summary className="field-label" style={{ cursor: "pointer" }}>
+            <span>Presets</span>
+            <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>expand</span>
+          </summary>
+          <div className="policy-preset-grid" style={{ marginTop: 8 }}>
             {POLICY_PRESETS.map((preset) => {
               const active = activePresetId === preset.id;
               return (
                 <button
                   key={preset.id}
                   type="button"
-                  className={`policy-preset-pill ${active ? "active" : ""}`}
+                  className={`preset-option ${active ? "active" : ""}`}
                   onClick={() => applyPreset(preset)}
                 >
                   <span className="policy-preset-top">
-                    <PresetIcon icon={preset.icon} />
                     <span>{preset.label}</span>
                   </span>
                   <span className="policy-preset-sub mono">{preset.subtitle}</span>
@@ -321,27 +302,21 @@ export function MandateSigner({
               );
             })}
           </div>
-        </div>
+        </details>
 
-        {/* Live Plain-English "Digital Power of Attorney" Preview Card */}
-        <div className="poa-preview-card" aria-live="polite">
-          <div className="poa-preview-head">
-            <span className="poa-preview-badge">
-              <FileText size={13} />
-              Plain-English Permission Preview · Digital Power of Attorney
-            </span>
-            <span className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-              updates live
-            </span>
-          </div>
-          <p className="poa-preview-sentence">{plainEnglishSummary}</p>
-        </div>
+        <details className="field">
+          <summary className="field-label" style={{ cursor: "pointer" }}>
+            <span>Plain-English summary</span>
+            <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>expand</span>
+          </summary>
+          <p className="poa-preview-sentence" style={{ marginTop: 8 }}>{plainEnglishSummary}</p>
+        </details>
 
         <div className="field">
           <label className="field-label" htmlFor="agent-name-input">
-            <span>AI Agent Identity</span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-              binds fresh P-256 key
+            <span>Assistant</span>
+            <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              P-256
             </span>
           </label>
           <input
@@ -357,13 +332,11 @@ export function MandateSigner({
           />
         </div>
 
-        <div className="field">
-          <div className="field-label">
-            <span>Allowed Scopes</span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+        <details className="field"><summary className="field-label" style={{ cursor: "pointer" }}><span>Allowed scopes</span>
+            <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
               {scopes.length} selected
             </span>
-          </div>
+          </summary>
           <div className="scope-grid">
             {ALL_SCOPES.map(({ id, hint }) => {
               const selected = scopes.includes(id);
@@ -371,7 +344,7 @@ export function MandateSigner({
                 <button
                   key={id}
                   type="button"
-                  className={`scope-chip ${selected ? "selected" : ""}`}
+                  className={`scope-option ${selected ? "selected" : ""}`}
                   aria-pressed={selected}
                   title={hint}
                   onClick={() => toggleScope(id)}
@@ -382,11 +355,11 @@ export function MandateSigner({
               );
             })}
           </div>
-        </div>
+        </details>
 
         <div className="field">
           <div className="field-label">
-            <span>Max Spend Limit</span>
+            <span>Budget</span>
             <span className="budget-value tabular">
               {maxSpendEur === 0 ? "€0.00 (Read-Only)" : formatEur(Math.round(maxSpendEur * 100))}
               {recurringPeriod ? ` / ${recurringPeriod === "monthly" ? "mo" : recurringPeriod === "weekly" ? "wk" : "day"}` : ""}
@@ -406,14 +379,20 @@ export function MandateSigner({
           </div>
         </div>
 
-        {/* Recurring Budget Cycle */}
+        <details className="field">
+          <summary className="field-label" style={{ cursor: "pointer" }}>
+            <span>Recurring, step-up &amp; expiry</span>
+            <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>expand</span>
+          </summary>
+          <div style={{ marginTop: 10 }}>
+{/* Recurring Budget Cycle */}
         <div className="field">
           <div className="field-label">
             <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
               <CalendarClock size={13} color="var(--accent-cyan)" />
               Recurring Budget Cycle
             </span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
               {recurringPeriod ? "auto-resets spend" : "single window"}
             </span>
           </div>
@@ -436,7 +415,7 @@ export function MandateSigner({
 
         <div className="field">
           <div className="field-label">
-            <span>Passkey Step-Up Threshold (€)</span>
+            <span>Passkey Step-up (€)</span>
             <span
               className="mono tabular"
               style={{
@@ -451,7 +430,7 @@ export function MandateSigner({
               {maxSpendEur === 0
                 ? "Disabled (Zero-Spend)"
                 : stepUpThresholdEur === 0 || stepUpThresholdEur >= maxSpendEur
-                  ? "Off (Auto-Approve up to cap)"
+                  ? "Off . Auto-Approve up to cap"
                   : `> ${formatEur(Math.round(stepUpThresholdEur * 100))} requires live sign-off`}
             </span>
           </div>
@@ -530,7 +509,7 @@ export function MandateSigner({
                 ? devicePasskey
                   ? `Registered passkey on this device (${devicePasskey.credentialId.slice(0, 12)}… · signCount ${devicePasskey.signCount}). Signing triggers Face ID / Touch ID / Windows Hello and verifies in-browser.`
                   : "Will register a real ES256 Passkey on this device and verify the assertion in-browser with WebCrypto."
-                : "WebAuthn is unavailable in this browser context. Use Simulated (no passkey on this device)."}
+                : "WebAuthn is unavailable in this browser context. Use Simulated , no passkey on this device."}
             </div>
           )}
         </div>
@@ -546,11 +525,15 @@ export function MandateSigner({
                 onClick={() => void handleSign(true)}
                 disabled={busy}
               >
-                Simulated (no passkey on this device)
+                Simulated without a device passkey
               </button>
             )}
           </div>
         )}
+
+        
+          </div>
+        </details>
 
         <button
           type="button"
@@ -580,7 +563,7 @@ export function MandateSigner({
                   Latest Signed Mandate ({latestMandate.payload.mandate_id})
                 </span>
               </button>
-              <span className="mono" style={{ fontSize: 11, color: "var(--status-allow-text)" }}>
+              <span className="mono" style={{ fontSize: 12, color: "var(--status-allow-text)" }}>
                 ES256 Signed ✓
               </span>
             </div>

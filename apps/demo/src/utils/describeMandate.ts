@@ -52,52 +52,52 @@ export function friendlyReasonLabel(code: ReasonCode | string): {
       };
     case "AMOUNT_EXCEEDED":
       return {
-        title: "Blocked — Over your spending limit",
+        title: "Blocked. Over your spending limit",
         explanation: "Your AI tried to spend more than the cap you set.",
       };
     case "SCOPE_DENIED":
       return {
-        title: "Blocked — Not allowed by your pass",
+        title: "Blocked. Not allowed by your pass",
         explanation: "Your AI tried an action that wasn't on your approved list.",
       };
     case "STEP_UP_REQUIRED":
       return {
-        title: "Paused — Needs your extra Face ID check",
+        title: "Paused. Needs your extra Face ID check",
         explanation: "This purchase is above your auto-approve limit, so we asked you first.",
       };
     case "MANDATE_REVOKED":
       return {
-        title: "Blocked — Pass was stopped",
+        title: "Blocked. Pass was stopped",
         explanation: "You hit the emergency stop button, so this pass no longer works.",
       };
     case "MANDATE_EXPIRED":
       return {
-        title: "Blocked — Pass expired",
+        title: "Blocked. Pass expired",
         explanation: "The time limit on this permission pass ran out.",
       };
     case "REPLAY_DETECTED":
       return {
-        title: "Blocked — Duplicate request",
+        title: "Blocked. Duplicate request",
         explanation: "Someone tried to reuse an old approval ticket twice.",
       };
     case "INTENT_HASH_MISMATCH":
       return {
-        title: "Blocked — Details were changed",
+        title: "Blocked. Details were changed",
         explanation: "The amount or recipient was altered after you approved it.",
       };
     case "ATTENUATION_VIOLATION":
       return {
-        title: "Blocked — Helper AI asked for too much power",
+        title: "Blocked. Helper AI asked for too much power",
         explanation: "A helper AI cannot get a bigger budget or wider rules than your main pass.",
       };
     case "AUDIENCE_MISMATCH":
       return {
-        title: "Blocked — Wrong store",
+        title: "Blocked. Wrong store",
         explanation: "This pass is locked to a different store.",
       };
     case "CALL_LIMIT_EXCEEDED":
       return {
-        title: "Blocked — Too many uses",
+        title: "Blocked. Too many uses",
         explanation: "This pass reached its maximum number of allowed actions.",
       };
     default:
@@ -131,7 +131,7 @@ function formatDuration(ttlMinutes?: number, issuedAt?: string, expiresAt?: stri
     if (!Number.isNaN(expMs)) {
       const remainingMin = Math.max(0, Math.round((expMs - Date.now()) / 60000));
       if (remainingMin === 0 && Date.now() >= expMs) {
-        return "(this pass has expired)";
+        return ", this pass has expired";
       }
       const spanMin = !Number.isNaN(baseMs)
         ? Math.max(1, Math.round((expMs - baseMs) / 60000))
@@ -177,7 +177,7 @@ function normalizeInput(input: DescribeMandateInput): MandatePlainEnglishConfig 
 }
 
 /**
- * Everyday plain-English summary with zero technical jargon (default for Simple mode).
+ * Everyday plain-English summary with zero technical jargon , default for Simple mode.
  */
 export function describeMandateFriendly(configOrMandate: DescribeMandateInput): string {
   const cfg = normalizeInput(configOrMandate);
@@ -188,7 +188,7 @@ export function describeMandateFriendly(configOrMandate: DescribeMandateInput): 
     : formatDuration(cfg.ttlMinutes, cfg.issuedAt, cfg.expiresAt);
 
   if (cfg.maxSpendCents <= 0) {
-    return `${agent} can help with ${scopeText} ${durationPart} — with a €0 spending limit (no purchases allowed).`;
+    return `${agent} can help with ${scopeText} ${durationPart}, with a €0 spending limit (no purchases allowed).`;
   }
 
   const capText = formatMoney(Math.max(0, cfg.maxSpendCents), "EUR");
@@ -220,7 +220,7 @@ export function describeMandatePlainEnglish(configOrMandate: DescribeMandateInpu
     : formatDuration(cfg.ttlMinutes, cfg.issuedAt, cfg.expiresAt);
 
   if (cfg.maxSpendCents <= 0) {
-    return `${agent} has zero-spend permission on ${scopeText}${targetPart}${callsPart} ${durationPart} — it cannot spend any money or call tools outside this list.`;
+    return `${agent} has zero-spend permission on ${scopeText}${targetPart}${callsPart} ${durationPart}, it cannot spend any money or call tools outside this list.`;
   }
 
   const capText = formatMoney(Math.max(0, cfg.maxSpendCents), "EUR");

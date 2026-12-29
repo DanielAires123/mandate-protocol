@@ -30,14 +30,14 @@ export function ArchitectureTab() {
   const rows = [
     {
       dim: "Proves Human Intent & Limits",
-      mandate: "Yes (Passkey-signed scope + € cap)",
+      mandate: "Yes . Passkey-signed scope + € cap",
       captcha: "No (only anti-bot friction)",
       worldId: "Identity only (no action limits)",
       ciam: "Per-tenant login only",
     },
     {
       dim: "Cross-Platform Portability",
-      mandate: "Yes (works across any MCP / API)",
+      mandate: "Yes , works across any MCP / API",
       captcha: "Per-site challenge",
       worldId: "App-specific ZK proof",
       ciam: "Locked to 1 company tenant",
@@ -68,7 +68,7 @@ export function ArchitectureTab() {
       mandate: "Open-source · $0 Free tier",
       captcha: "Proprietary",
       worldId: "Proprietary token ecosystem",
-      ciam: "Pro from $240–$249/mo",
+      ciam: "Pro from $240 to $249/mo",
     },
   ];
 
@@ -78,8 +78,8 @@ export function ArchitectureTab() {
         <div>
           <h1>Protocol Flow &amp; Market Positioning</h1>
           <p>
-            An open, neutral delegation layer — Let&apos;s Encrypt + Stripe for human-to-agent
-            authority — complementary to MCP, Google AP2, and existing payment rails.
+            An open, neutral delegation layer. Let&apos;s Encrypt + Stripe for human-to-agent
+            authority, complementary to MCP, Google AP2, and existing payment rails.
           </p>
         </div>
       </div>
@@ -87,7 +87,7 @@ export function ArchitectureTab() {
       <div className="panel" style={{ marginBottom: 22 }}>
         <div className="panel-header">
           <h2 className="panel-title">End-to-End Cryptographic Delegation Flow</h2>
-          <span className="mono" style={{ fontSize: 11.5, color: "var(--accent-cyan)" }}>
+          <span className="mono" style={{ fontSize: 12, color: "var(--accent-cyan)" }}>
             Passkey → Mandate → Agent Sig → Edge Verifier → Signed Receipt
           </span>
         </div>

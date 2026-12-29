@@ -2,15 +2,8 @@ import { useEffect, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
-  Clock,
-  EyeOff,
   Lock,
-  Plane,
   QrCode,
-  RefreshCw,
-  Shield,
-  ShoppingBag,
-  Sparkles,
   Unlock,
 } from "lucide-react";
 import {
@@ -22,7 +15,7 @@ import {
   getEffectiveSpentCents,
 } from "../lib/describe";
 import type { WalletPass } from "../lib/types";
-import { GlossaryPopover } from "./GlossaryPopover";
+import { SealMark } from "./SealMark";
 
 interface PassCardProps {
   pass: WalletPass;
@@ -60,52 +53,71 @@ export function PassCard({
   const countdown = formatCountdown(payload.expires_at, nowMs);
   const isReadOnly = payload.max_spend_cents <= 0;
   const isRecurring = payload.budget_schedule.kind === "recurring_monthly";
+  const isPractice = pass.data_space === "practice";
 
-  const status = pass.frozen
-    ? { label: "Stopped", cls: "status-frozen" }
-    : countdown.expired
-      ? { label: "Expired", cls: "status-expired" }
-      : { label: "Active", cls: "status-active" };
+  const sealVariant = isPractice
+    ? "practice"
+    : pass.frozen || countdown.expired
+      ? "broken"
+      : "intact";
 
-  const ThemeIcon =
-    pass.theme === "travel"
-      ? Plane
-      : pass.theme === "shopping"
-        ? ShoppingBag
-        : pass.theme === "readonly"
-          ? Shield
-          : Sparkles;
+  const statusText = isPractice
+    ? pass.frozen
+      ? "Practice · Stopped"
+      : "Practice example"
+    : pass.frozen
+      ? "Seal broken"
+      : countdown.expired
+        ? "Expired"
+        : pass.payload.issuer_auth_method === "webauthn-passkey"
+          ? "Sealed with passkey"
+          : "Sealed on device";
+
+  const statusCls = isPractice
+    ? "status-practice"
+    : pass.frozen || countdown.expired
+      ? "status-frozen"
+      : "status-active";
 
   const themeLabel =
     pass.theme === "travel"
-      ? "Travel Pass"
+      ? "Travel pass"
       : pass.theme === "shopping"
-        ? "Shopping Pass"
+        ? "Shopping pass"
         : pass.theme === "readonly"
-          ? "Read-Only Pass"
-          : "Custom Pass";
+          ? "Read-only pass"
+          : "Permission pass";
+
+  const metaParts: string[] = [countdown.label];
+  if (isRecurring) {
+    metaParts.push(
+      describeBudgetSchedule(
+        payload.max_spend_cents,
+        payload.currency,
+        payload.budget_schedule
+      )
+    );
+  }
+  metaParts.push("Private to stores");
 
   return (
     <article
-      className={`pass-card theme-${pass.theme} ${pass.frozen ? "is-frozen" : ""} ${
-        countdown.expired ? "is-expired" : ""
-      }`}
+      className={`pass-card theme-${pass.theme} ${isPractice ? "is-practice" : ""} ${
+        pass.frozen ? "is-frozen" : ""
+      } ${countdown.expired ? "is-expired" : ""}`}
       aria-label={`${payload.agent_name} permission pass`}
     >
       <div className="pass-card-top">
-        <div className="pass-brand">
-          <div className="pass-icon-badge" aria-hidden="true">
-            <ThemeIcon size={20} />
-          </div>
-          <div>
-            <div className="pass-kicker">{themeLabel}</div>
-            <h3 className="pass-agent-name">{payload.agent_name}</h3>
-          </div>
+        <div>
+          <div className="pass-kicker">{themeLabel}</div>
+          <h3 className="pass-agent-name">{payload.agent_name}</h3>
         </div>
-        <span className={`pass-status-pill ${status.cls}`}>
-          <span className="status-dot" aria-hidden="true" />
-          {status.label}
-        </span>
+        <SealMark
+          variant={sealVariant}
+          size={30}
+          stamp={!isPractice && !pass.frozen && !countdown.expired}
+          label={statusText}
+        />
       </div>
 
       <div className="pass-balance-block">
@@ -133,83 +145,79 @@ export function PassCard({
         </div>
       </div>
 
+      <div className="pass-ticket-tear" aria-hidden="true" />
+
       <p className="pass-plain-rule">{describePassRule(payload)}</p>
 
-      <div className="pass-meta-row">
-        <span className="pass-chip">
-          <Clock size={14} aria-hidden="true" />
-          <span>{countdown.label}</span>
-        </span>
-        {isRecurring && (
-          <span className="pass-chip chip-recurring">
-            <RefreshCw size={14} aria-hidden="true" />
-            <span>
-              {describeBudgetSchedule(
-                payload.max_spend_cents,
-                payload.currency,
-                payload.budget_schedule
-              )}
-            </span>
-          </span>
-        )}
-      </div>
-
-      <div className="pass-privacy-row">
-        <span className="pass-privacy-text">
-          <EyeOff size={14} aria-hidden="true" />
-          <span>Stores see an anonymous ID, not you</span>
-        </span>
-        <GlossaryPopover termKey="anonymousId" />
+      <div className="pass-meta-line">
+        <span className={`pass-status-inline ${statusCls}`}>{statusText}</span>
+        <span>·</span>
+        <span>{metaParts.join(" · ")}</span>
       </div>
 
       <div className="pass-actions">
         <button
           type="button"
-          className="btn-glass pass-action-btn"
+          className="btn btn-secondary btn-sm"
           onClick={() => onShare(pass)}
           disabled={pass.frozen || countdown.expired}
         >
-          <QrCode size={18} aria-hidden="true" />
+          <QrCode size={15} aria-hidden="true" />
           <span>Share pass</span>
         </button>
 
         <button
           type="button"
-          className={`pass-action-btn ${pass.frozen ? "btn-unfreeze" : "btn-freeze"}`}
+          className={`btn btn-sm ${pass.frozen ? "btn-secondary" : "btn-danger-soft"}`}
           onClick={() => onToggleFreeze(pass)}
         >
-          {pass.frozen ? <Unlock size={18} aria-hidden="true" /> : <Lock size={18} aria-hidden="true" />}
-          <span>{pass.frozen ? "Turn back on" : "Stop"}</span>
+          {pass.frozen ? (
+            <>
+              <Unlock size={15} aria-hidden="true" />
+              <span>Restore seal</span>
+            </>
+          ) : (
+            <>
+              <Lock size={15} aria-hidden="true" />
+              <span>Break seal</span>
+            </>
+          )}
         </button>
       </div>
 
       <button
         type="button"
-        className="tech-toggle pass-tech-toggle"
-        aria-expanded={showTech}
+        className="pass-tech-toggle"
         onClick={() => setShowTech((v) => !v)}
+        aria-expanded={showTech}
       >
-        <span>{showTech ? "Hide technical details" : "Show technical details"}</span>
-        {showTech ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        <span>{showTech ? "Hide technical details" : "Technical details"}</span>
+        {showTech ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
       </button>
 
       {showTech && (
-        <div className="tech-drawer mono">
-          <div>
-            <span className="tech-k">Pass ID:</span> {payload.mandate_id}
+        <div className="pass-tech-drawer">
+          <div className="tech-row">
+            <span className="tech-label">Pass ID</span>
+            <code className="tech-val mono">{payload.mandate_id}</code>
           </div>
-          <div>
-            <span className="tech-k">Auth:</span> {payload.issuer_auth_method}
+          <div className="tech-row">
+            <span className="tech-label">Agent key</span>
+            <code className="tech-val mono">{payload.agent_key_thumbprint}</code>
           </div>
-          <div>
-            <span className="tech-k">Scopes:</span> {payload.scopes.join(", ")}
+          <div className="tech-row">
+            <span className="tech-label">Scopes</span>
+            <code className="tech-val mono">{payload.scopes.join(", ")}</code>
           </div>
-          <div>
-            <span className="tech-k">Stores:</span>{" "}
-            {payload.allowed_stores.length > 0 ? payload.allowed_stores.join(", ") : "Any"}
+          <div className="tech-row">
+            <span className="tech-label">Signature</span>
+            <code className="tech-val mono">{pass.id.slice(0, 24)}…</code>
           </div>
-          <div>
-            <span className="tech-k">Signature:</span> {pass.human_signature.slice(0, 36)}…
+          <div className="tech-row">
+            <span className="tech-label">Privacy</span>
+            <span className="tech-val">
+              <span>Pseudonymous token</span>
+            </span>
           </div>
         </div>
       )}

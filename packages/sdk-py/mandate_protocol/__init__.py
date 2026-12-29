@@ -1,4 +1,4 @@
-"""Mandate Protocol v0.6.0 — Native Python SDK."""
+"""Mandate Protocol v0.7.0 — Native Python SDK."""
 
 from .canonical import (
     canonicalize,
@@ -40,7 +40,7 @@ from .verifier import (
     verify_mandate,
 )
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "__version__",

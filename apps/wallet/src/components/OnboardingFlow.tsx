@@ -14,22 +14,16 @@ function IllustrationPass() {
       viewBox="0 0 220 140"
       className="onboarding-svg"
       role="img"
-      aria-label="Illustration of a €150 travel spending pass with a protective shield"
+      aria-label="Illustration of a €150 travel permission ticket stamped with a seal"
     >
-      <defs>
-        <linearGradient id="obCardGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#3b4fd8" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#0f766e" stopOpacity="0.35" />
-        </linearGradient>
-      </defs>
-      <rect x="20" y="20" width="160" height="98" rx="18" fill="url(#obCardGrad)" stroke="#7c8cff" strokeOpacity="0.55" strokeWidth="1.5" />
-      <rect x="36" y="38" width="54" height="10" rx="5" fill="#c7d2fe" fillOpacity="0.7" />
-      <text x="36" y="76" fill="#ffffff" fontSize="24" fontWeight="700" fontFamily="system-ui, sans-serif">€150</text>
-      <text x="102" y="75" fill="#cbd5e1" fontSize="11" fontFamily="system-ui, sans-serif">flights · 2h</text>
-      <rect x="36" y="92" width="112" height="8" rx="4" fill="#1e293b" />
-      <rect x="36" y="92" width="76" height="8" rx="4" fill="#34d399" />
-      <circle cx="176" cy="96" r="24" fill="#0d1324" stroke="#34d399" strokeWidth="2" />
-      <path d="M167 96 l6 6 l12 -13" fill="none" stroke="#34d399" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="20" y="20" width="166" height="98" rx="14" fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.5" />
+      <line x1="132" y1="24" x2="132" y2="114" stroke="var(--border-strong)" strokeWidth="1.2" strokeDasharray="3 3" />
+      <text x="36" y="64" fill="var(--text-primary)" fontSize="24" fontWeight="600" fontFamily="Fraunces, Georgia, serif">€150</text>
+      <text x="36" y="86" fill="var(--text-secondary)" fontSize="12" fontWeight="400" fontFamily="system-ui, sans-serif">Flights · 2h</text>
+      <rect x="36" y="98" width="80" height="5" rx="2.5" fill="var(--border-subtle)" />
+      <rect x="36" y="98" width="56" height="5" rx="2.5" fill="var(--accent)" />
+      <circle cx="159" cy="69" r="18" fill="var(--accent)" />
+      <path d="M152 69 l5 5 l10 -11" fill="none" stroke="var(--accent-ink)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -40,19 +34,18 @@ function IllustrationPrivacy() {
       viewBox="0 0 220 140"
       className="onboarding-svg"
       role="img"
-      aria-label="Illustration showing a store checking your rule without seeing your name or card"
+      aria-label="Illustration showing a store checking your signed seal without seeing your card"
     >
-      <rect x="18" y="34" width="66" height="72" rx="14" fill="#141c33" stroke="#38bdf8" strokeOpacity="0.55" strokeWidth="1.5" />
-      <circle cx="51" cy="58" r="11" fill="#38bdf8" fillOpacity="0.3" stroke="#7dd3fc" strokeWidth="1.5" />
-      <path d="M35 88 c4 -10 28 -10 32 0" fill="none" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" />
-      <line x1="90" y1="70" x2="130" y2="70" stroke="#64748b" strokeWidth="2" strokeDasharray="4 4" />
-      <circle cx="110" cy="70" r="15" fill="#0d1324" stroke="#6366f1" strokeWidth="2" />
-      <path d="M104 70 l4 4 l8 -9" fill="none" stroke="#a5b4fc" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="136" y="34" width="66" height="72" rx="14" fill="#141c33" stroke="#34d399" strokeOpacity="0.55" strokeWidth="1.5" />
-      <rect x="148" y="48" width="42" height="9" rx="4.5" fill="#34d399" fillOpacity="0.65" />
-      <rect x="148" y="65" width="32" height="7" rx="3.5" fill="#94a3b8" fillOpacity="0.55" />
-      <rect x="148" y="79" width="38" height="7" rx="3.5" fill="#94a3b8" fillOpacity="0.4" />
-      <text x="169" y="100" textAnchor="middle" fill="#a7f3d0" fontSize="9.5" fontWeight="600" fontFamily="system-ui, sans-serif">RULE OK</text>
+      <rect x="18" y="34" width="66" height="72" rx="12" fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.5" />
+      <circle cx="51" cy="58" r="10" fill="var(--bg-elevated)" stroke="var(--text-secondary)" strokeWidth="1.5" />
+      <path d="M35 88 c4 -10 28 -10 32 0" fill="none" stroke="var(--text-secondary)" strokeWidth="1.8" strokeLinecap="round" />
+      <line x1="88" y1="70" x2="132" y2="70" stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="3 3" />
+      <circle cx="110" cy="70" r="14" fill="var(--accent)" />
+      <path d="M104 70 l4 4 l8 -9" fill="none" stroke="var(--accent-ink)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="136" y="34" width="66" height="72" rx="12" fill="var(--bg-surface)" stroke="var(--accent)" strokeWidth="1.5" />
+      <rect x="148" y="50" width="42" height="7" rx="3.5" fill="var(--accent)" opacity="0.7" />
+      <rect x="148" y="66" width="32" height="6" rx="3" fill="var(--border-strong)" />
+      <text x="169" y="96" textAnchor="middle" fill="var(--accent)" fontSize="12" fontWeight="600" fontFamily="system-ui, sans-serif">OK</text>
     </svg>
   );
 }
@@ -63,18 +56,17 @@ function IllustrationStop() {
       viewBox="0 0 220 140"
       className="onboarding-svg"
       role="img"
-      aria-label="Illustration of a one-tap stop switch and a sealed receipt"
+      aria-label="Illustration of breaking a pass seal with one tap"
     >
-      <rect x="26" y="26" width="90" height="88" rx="22" fill="#2a121b" stroke="#fb7185" strokeOpacity="0.65" strokeWidth="1.8" />
-      <circle cx="71" cy="64" r="21" fill="#e11d48" />
-      <rect x="63" y="56" width="16" height="16" rx="3" fill="#ffffff" />
-      <text x="71" y="102" textAnchor="middle" fill="#fecdd3" fontSize="11" fontWeight="700" fontFamily="system-ui, sans-serif">STOP</text>
-      <rect x="132" y="34" width="66" height="76" rx="12" fill="#11182c" stroke="#34d399" strokeOpacity="0.5" strokeWidth="1.5" />
-      <rect x="144" y="48" width="42" height="6" rx="3" fill="#cbd5e1" fillOpacity="0.7" />
-      <rect x="144" y="61" width="30" height="6" rx="3" fill="#94a3b8" fillOpacity="0.5" />
-      <rect x="144" y="74" width="36" height="6" rx="3" fill="#94a3b8" fillOpacity="0.4" />
-      <circle cx="178" cy="94" r="10" fill="#10b981" />
-      <path d="M174 94 l3 3 l5 -6" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="24" y="26" width="88" height="88" rx="14" fill="var(--bg-surface)" stroke="var(--status-block-text)" strokeWidth="1.5" />
+      <circle cx="68" cy="62" r="19" fill="var(--status-block-text)" />
+      <rect x="61" y="55" width="14" height="14" rx="2" fill="var(--bg-canvas)" />
+      <text x="68" y="101" textAnchor="middle" fill="var(--status-block-text)" fontSize="12" fontWeight="600" fontFamily="system-ui, sans-serif">STOP</text>
+      <rect x="130" y="34" width="68" height="76" rx="12" fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.5" />
+      <rect x="142" y="48" width="44" height="6" rx="3" fill="var(--border-strong)" />
+      <rect x="142" y="61" width="30" height="6" rx="3" fill="var(--border-subtle)" />
+      <circle cx="176" cy="92" r="10" fill="var(--accent)" />
+      <path d="M172 92 l3 3 l5 -6" fill="none" stroke="var(--accent-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -87,13 +79,11 @@ function IllustrationPasskey() {
       role="img"
       aria-label="Illustration of a phone secured by Face ID or fingerprint"
     >
-      <rect x="74" y="14" width="72" height="112" rx="16" fill="#121a30" stroke="#818cf8" strokeWidth="2" />
-      <rect x="98" y="22" width="24" height="4" rx="2" fill="#475569" />
-      <circle cx="110" cy="68" r="22" fill="#1e2952" stroke="#38bdf8" strokeWidth="2" />
-      <path d="M100 68 c0 -6 4 -10 10 -10 s10 4 10 10" fill="none" stroke="#7dd3fc" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M104 72 c0 -3.5 2.5 -6 6 -6 s6 2.5 6 6" fill="none" stroke="#c7d2fe" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="110" cy="75" r="2.2" fill="#34d399" />
-      <rect x="92" y="102" width="36" height="7" rx="3.5" fill="#34d399" fillOpacity="0.7" />
+      <rect x="74" y="14" width="72" height="112" rx="14" fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.5" />
+      <rect x="96" y="22" width="28" height="4" rx="2" fill="var(--border-strong)" />
+      <circle cx="110" cy="68" r="22" fill="var(--bg-elevated)" stroke="var(--accent)" strokeWidth="1.8" />
+      <path d="M101 68 l6 6 l12 -13" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="92" y="106" width="36" height="5" rx="2.5" fill="var(--border-strong)" />
     </svg>
   );
 }
@@ -109,7 +99,7 @@ const SLIDES = [
     illustration: IllustrationPrivacy,
     badge: "Step 2 of 3 · Private by default",
     title: "Stores check your rule, not your identity",
-    body: "Shops see an anonymous ID and your spending limit — never your name, email, or card number.",
+    body: "Shops see an anonymous ID and your spending limit, never your name, email, or card number.",
   },
   {
     illustration: IllustrationStop,
@@ -239,7 +229,7 @@ export function OnboardingFlow({
         <span className="onboarding-badge">Final step · Lock your wallet</span>
         <h1 className="onboarding-title">Use Face ID or your fingerprint</h1>
         <p className="onboarding-body">
-          A passkey uses Face ID or your fingerprint, the same as unlocking your phone — no
+          A passkey uses Face ID or your fingerprint, the same as unlocking your phone, no
           password to remember.
         </p>
         <p className="onboarding-next-note">
@@ -286,7 +276,7 @@ export function OnboardingFlow({
           <span>
             {busy === "demo"
               ? "Opening your wallet…"
-              : "Try in practice mode (no Face ID)"}
+              : "Continue with local device key (no Face ID)"}
           </span>
         </button>
       </div>

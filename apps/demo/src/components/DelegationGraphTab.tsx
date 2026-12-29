@@ -314,7 +314,7 @@ export function DelegationGraphTab({
           <p>
             Delegate authority from <strong>Human Passkey (P-256)</strong> →{" "}
             <strong>Orchestrator Agent A</strong> → <strong>Specialist Sub-Agent B</strong> with
-            mathematical attenuation. Sub-agents can only narrow budget, scopes, and TTL — never
+            mathematical attenuation. Sub-agents can only narrow budget, scopes, and TTL, never
             escalate.
           </p>
         </div>
@@ -621,14 +621,14 @@ export function DelegationGraphTab({
               />
               {subBudgetCents > parentCap && (
                 <div className="inline-warn">
-                  <AlertTriangle size={13} /> Exceeds parent budget — verifier will reject with{" "}
+                  <AlertTriangle size={13} /> Exceeds parent budget, verifier will reject with{" "}
                   <span className="mono">ATTENUATION_VIOLATION</span>
                 </div>
               )}
             </div>
 
             <div className="field">
-              <span className="field-label">Delegated Scopes (Must be subset of parent)</span>
+              <span className="field-label">Delegated Scopes . Must be subset of parent</span>
               <div className="scope-grid">
                 {SUB_SCOPE_OPTIONS.map((opt) => {
                   const selected = subScopes.includes(opt.id);

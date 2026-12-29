@@ -26,7 +26,7 @@ export function HelpSheet({ onClose }: HelpSheetProps) {
       <div className="sheet-header">
         <div>
           <h2 className="sheet-title">Help &amp; Common Questions</h2>
-          <p className="sheet-sub">Plain-English answers — no tech jargon</p>
+          <p className="sheet-sub">Plain-English answers, no tech jargon</p>
         </div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
           <X size={20} />
@@ -37,7 +37,7 @@ export function HelpSheet({ onClose }: HelpSheetProps) {
         <ShieldCheck size={20} aria-hidden="true" />
         <p>
           <strong>Mandate Wallet</strong> lets you give AI assistants a clear spending
-          allowance — like a prepaid card with rules — without ever sharing your real card
+          allowance, like a prepaid card with rules, without ever sharing your real card
           or passwords.
         </p>
       </div>

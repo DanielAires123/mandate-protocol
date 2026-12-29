@@ -60,7 +60,19 @@ export interface MandatePayload {
   nonce: string;
 }
 
+export interface DemoProvenanceInfo {
+  kind: "verified_live" | "passkey_signed" | "local_key_fallback" | "scripted_example" | "practice_sample" | "wallet_sync";
+  label: string;
+  explanation: string;
+  algorithm?: string;
+  key_id?: string;
+  hash?: string;
+  verified_ms?: number;
+}
+
 export interface SignedMandate {
+  dataSpace?: "real" | "practice";
+  provenance?: DemoProvenanceInfo;
   payload: MandatePayload;
   human_signature: string;
   webauthn_assertion?: {
@@ -70,7 +82,7 @@ export interface SignedMandate {
     signature: string;
     proof?: VerifiedWebAuthnProof;
   };
-  /** In-memory runtime tracking (not part of the signed payload) */
+  /** In-memory runtime tracking , not part of the signed payload */
   runtime: {
     agentPrivateKey: CryptoKey;
     spent_cents: number;
@@ -79,7 +91,7 @@ export interface SignedMandate {
   };
 }
 
-/** Public-only shareable mandate snapshot (NEVER contains private keys or runtime state) */
+/** Public-only shareable mandate snapshot . NEVER contains private keys or runtime state */
 export interface PublicMandateSnapshot {
   version: "0.1.20" | "0.2.0" | "0.5.0";
   kind: "mandate_snapshot";
@@ -242,6 +254,8 @@ export interface AuditLogEntry {
 export type LedgerSource = "wallet" | "sandbox" | "delegation-dag" | "red-team-lab" | "verifier-api";
 
 export interface HashChainLedgerEntry {
+  dataSpace?: "real" | "practice";
+  provenance?: DemoProvenanceInfo;
   index: number;
   prevHash: string;
   entryHash: string;

@@ -23,7 +23,7 @@ export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
   },
   passkey: {
     term: "Passkey",
-    short: "Face ID or your fingerprint, the same as unlocking your phone — no password.",
+    short: "Face ID or your fingerprint, the same as unlocking your phone, no password.",
     detail:
       "Your phone keeps a secret lock inside its own security chip. When you approve a pass or a large purchase, Face ID or your fingerprint proves it is really you.",
   },
@@ -49,7 +49,7 @@ export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
     term: "Anonymous ID",
     short: "Stores verify your rule without learning who you are.",
     detail:
-      "When your assistant shows a pass at checkout, the store can prove the pass is genuine and within your limit — without seeing your name, email, or card number.",
+      "When your assistant shows a pass at checkout, the store can prove the pass is genuine and within your limit, without seeing your name, email, or card number.",
   },
   deviceKey: {
     term: "Private key on this phone",
@@ -61,7 +61,7 @@ export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
     term: "Which stores",
     short: "Limit a pass to specific shops or airlines.",
     detail:
-      "If you list stores like Iberia or Ryanair, any other website is automatically blocked — even if the price is under your budget.",
+      "If you list stores like Iberia or Ryanair, any other website is automatically blocked, even if the price is under your budget.",
   },
 };
 
@@ -76,7 +76,7 @@ export const WALLET_FAQ: FaqItem[] = [
     id: "lost-phone",
     question: "What happens if my phone is lost or broken?",
     answer:
-      "Your private signing key lives only on this device — there is no cloud server or company holding a copy. Nobody can use it without unlocking your phone (and Face ID). Save a backup file from Settings so you keep your passes and history, and on a new phone you can set up a fresh passkey and new passes.",
+      "Your private signing key lives only on this device, there is no cloud server or company holding a copy. Nobody can use it without unlocking your phone (and Face ID). Save a backup file from Settings so you keep your passes and history, and on a new phone you can set up a fresh passkey and new passes.",
   },
   {
     id: "overspend",
@@ -94,12 +94,12 @@ export const WALLET_FAQ: FaqItem[] = [
     id: "stop-switch",
     question: "How fast does the Stop switch work?",
     answer:
-      "Instantly. Stopping one pass — or using 'Stop all assistants' — blocks every new request immediately. You can turn a stopped pass back on anytime using Face ID.",
+      "Instantly. Stopping one pass, or using 'Stop all assistants', blocks every new request immediately. You can turn a stopped pass back on anytime using Face ID.",
   },
   {
     id: "real-money",
     question: "Is this connected to my real bank account?",
     answer:
-      "Not right now. Mandate Wallet creates real, cryptographically signed passes on your phone and includes built-in demo requests (a flight, a hotel needing Face ID, and a fake scam) so you can practice safely without risking real money.",
+      "Not right now. Mandate Wallet creates real, cryptographically signed passes on your phone and includes built-in demo requests , a flight, a hotel needing Face ID, and a fake scam so you can practice safely without risking real money.",
   },
 ];
